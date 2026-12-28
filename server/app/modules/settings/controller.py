@@ -1,7 +1,11 @@
+from subprocess import SubprocessError, TimeoutExpired
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 
+from app.core.config import resolve_path
 from app.core.security import authenticate
+from app.modules.settings.folder_picker import choose_directory
 from app.modules.settings.schema import SettingsUpdate
 
 router = APIRouter(prefix="/api", dependencies=[Depends(authenticate)])
@@ -10,6 +14,19 @@ router = APIRouter(prefix="/api", dependencies=[Depends(authenticate)])
 @router.get("/settings")
 def get_settings(request: Request):
     return request.app.state.settings.fields()
+
+
+@router.post("/settings/folder-picker")
+def open_folder_picker(request: Request):
+    folder = request.app.state.settings.active["data_folder"]
+    try:
+        return {"path": choose_directory(resolve_path(folder))}
+    except BlockingIOError as error:
+        raise HTTPException(409, str(error)) from None
+    except TimeoutExpired:
+        raise HTTPException(408, "Folder selection timed out. Try again or enter a path.") from None
+    except (OSError, SubprocessError):
+        raise HTTPException(503, "The local folder chooser could not open. Enter the path manually.") from None
 
 
 @router.patch("/settings")

@@ -43,3 +43,6 @@
 }
 @media (max-width: 520px) { .apply { flex-wrap: wrap; } }
 .cards .precedenceNote { color: var(--text-3); margin: 4px 0 0; }
+.folderField { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.tableCard .folderField input { flex: 1; }
+.browse { min-height: 28px; padding: 3px 7px; color: var(--primary-text); font-size: 12px; }

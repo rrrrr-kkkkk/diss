@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../../app/apiSlice'
 import type { Connection } from '../../../app/connection'
 import { globalSlice } from '../../../app/globalSlice'
 import { useAppDispatch } from '../../../app/store'
+import { settingsCatalog } from '../../../pages/SettingsPage/validation'
 import { asset } from '../../../utils/assets'
 import { Icon } from '../../atoms/Icon/Icon'
 import { Banner } from '../../molecules/Banner/Banner'
+import { CommandPalette, type Command } from '../CommandPalette/CommandPalette'
 import styles from './AppShell.module.scss'
 
 const groups = [
@@ -18,6 +20,28 @@ const groups = [
   [['Usage & cost', 'coins'], ['Models', 'cpu'], ['Settings', 'settings', '/settings']],
 ]
 
+const settingKeywords: Record<string, string> = {
+  request_timeout_seconds: 'timeout request duration',
+  log_level: 'logs logging debug info warning error',
+  daily_briefing_time: 'daily briefing schedule time',
+  max_parallel_jobs: 'concurrency background jobs',
+  api_port: 'backend server port address',
+  data_folder: 'browse path directory storage location',
+}
+
+const searchItems = [
+  ...groups.flatMap((group) => group.map(([label, icon, target]) => ({
+    label, icon, target, description: target ? 'Open page' : 'Coming later', keywords: '',
+  }))),
+  ...Object.entries(settingsCatalog).map(([key, { label }]) => ({
+    label, target: `/settings#${key}`, icon: key === 'data_folder' ? 'folder-open' : 'settings',
+    description: 'Go to this setting', keywords: settingKeywords[key],
+  })),
+  { label: 'Test connection', target: '/settings#test-connection', icon: 'plug', description: 'Check the local backend connection', keywords: 'server status' },
+  { label: 'Appearance', target: '/settings#appearance', icon: 'sliders-horizontal', description: 'Open appearance settings', keywords: 'theme' },
+  { label: 'Which value wins', target: '/settings#settings-precedence', icon: 'info', description: 'View settings precedence', keywords: 'source env file' },
+]
+
 export function AppShell({ connection, onForget }: { connection: Connection; onForget: () => void }) {
   const health = api.useHealthQuery(connection, { pollingInterval: 5000 })
   const settings = api.useSettingsQuery(connection)
@@ -27,10 +51,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
   const location = useLocation()
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
-  const [search, setSearch] = useState('')
   const [showKeyHelp, setShowKeyHelp] = useState(false)
-  const searchButton = useRef<HTMLButtonElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -41,7 +62,18 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   }, [])
-  useEffect(() => { if (searchOpen) dialog.current?.showModal() }, [searchOpen])
+
+  const commands: Command[] = [
+    ...searchItems.map(({ target, ...item }) => ({
+      ...item, run: target ? () => navigate(target) : undefined,
+    })),
+    ...(['light', 'dark', 'system'] as const).map((theme) => ({
+      label: `${theme[0].toUpperCase()}${theme.slice(1)} theme`,
+      icon: 'sliders-horizontal',
+      description: 'Appearance',
+      run: () => dispatch(globalSlice.actions.setTheme(theme)),
+    })),
+  ]
 
   const profile = health.data?.profile.name
   const host = new URL(connection.origin).host
@@ -68,7 +100,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
     <div className={styles.main}>
       <header className={styles.top}>
         <strong>{page}</strong>
-        <button ref={searchButton} className={styles.search} onClick={() => setSearchOpen(true)}><Icon name="search" />Ask or search <kbd>Ctrl K</kbd></button>
+        <button className={styles.search} onClick={() => setSearchOpen(true)}><Icon name="search" />Ask or search <kbd>Ctrl K</kbd></button>
         <div className={styles.statusGroup}>
           <span className={`${styles.status} ${health.isError ? (tokenRejected ? styles.warning : styles.error) : health.data ? styles.success : ''}`}>
             {health.isError ? tokenRejected ? 'Token rejected' : 'Backend not reachable' : !health.data ? 'Connecting…' : `Connected · ${host}`}
@@ -88,13 +120,6 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
       </div>
       <main className={styles.content}><Outlet /></main>
     </div>
-    <dialog ref={dialog} className={styles.dialog} onClose={() => { setSearchOpen(false); setSearch(''); searchButton.current?.focus() }} aria-label="Ask or search">
-      <div className={styles.dialogHeader}><label htmlFor="navigation-search">Ask or search</label><button onClick={() => dialog.current?.close()}>Close</button></div>
-      <input id="navigation-search" value={search} onChange={(event) => setSearch(event.target.value)} />
-      {['Chat', 'Settings'].filter((item) => item.toLowerCase().includes(search.toLowerCase())).map((item) =>
-        <button key={item} onClick={() => { navigate('/' + item.toLowerCase()); dialog.current?.close() }}>{item}</button>,
-      )}
-      {search && !['Chat', 'Settings'].some((item) => item.toLowerCase().includes(search.toLowerCase())) && <p>No matching pages</p>}
-    </dialog>
+    {searchOpen && <CommandPalette commands={commands} onClose={() => setSearchOpen(false)} />}
   </div>
 }

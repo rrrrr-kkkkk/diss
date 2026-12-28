@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { api, message, type SettingValue } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 import { globalSlice, type Theme } from '../../app/globalSlice'
@@ -15,10 +16,20 @@ const themes: Theme[] = ['light', 'dark', 'system']
 export function SettingsPage({ connection, connectedAt, onForget }: { connection: Connection; connectedAt: number; onForget: () => void }) {
   const settings = api.useSettingsQuery(connection)
   const [update, updateState] = api.useUpdateSettingsMutation()
+  const [chooseFolder, folderPicker] = api.useChooseFolderMutation()
   const [test, testState] = api.useTestConnectionMutation()
   const [lastConnected, setLastConnected] = useState(connectedAt)
   const [edits, setEdits] = useState<Record<string, string | boolean | null>>({})
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string }>()
+  const { hash, key: locationKey } = useLocation()
+  const hasSettings = Boolean(settings.data)
+  useEffect(() => {
+    if (!hash || !hasSettings) return
+    const target = document.getElementById(hash.slice(1))
+    const focusTarget = target?.matches(':disabled') ? target.closest('tr') : target
+    focusTarget?.focus()
+    focusTarget?.scrollIntoView({ block: 'nearest' })
+  }, [hash, hasSettings, locationKey])
   const theme = useAppSelector((state) => state.global.theme)
   const dispatch = useAppDispatch()
   const errors: Record<string, string> = {}
@@ -50,6 +61,16 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
     }
   }
 
+  async function browseFolder() {
+    setFeedback(undefined)
+    try {
+      const { path } = await chooseFolder(connection).unwrap()
+      if (path !== null) change('data_folder', path)
+    } catch (error) {
+      setFeedback({ tone: 'error', text: message(error, 'Could not open the folder chooser.') })
+    }
+  }
+
   async function testConnection() {
     try {
       await test(connection).unwrap()
@@ -69,8 +90,8 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
     <div className={styles.heading}>
       <div><h1 id="settings-title">Settings</h1><p>Change what is safe while Lumi is running. Settings that need a restart say so.</p></div>
       <div className={styles.actions}>
-        <Button disabled={!dirty || updateState.isLoading} onClick={() => { setEdits({}); setFeedback(undefined) }}>Discard</Button>
-        <Button primary disabled={!settings.data || !dirty || Object.keys(errors).length > 0 || updateState.isLoading} onClick={() => void save()}><Icon name="check" />{updateState.isLoading ? 'Saving…' : 'Save changes'}</Button>
+        <Button disabled={!dirty || updateState.isLoading || folderPicker.isLoading} onClick={() => { setEdits({}); setFeedback(undefined) }}>Discard</Button>
+        <Button primary disabled={!settings.data || !dirty || Object.keys(errors).length > 0 || updateState.isLoading || folderPicker.isLoading} onClick={() => void save()}><Icon name="check" />{updateState.isLoading ? 'Saving…' : 'Save changes'}</Button>
       </div>
     </div>
     {feedback && <Banner tone={feedback.tone}>{feedback.text}</Banner>}
@@ -82,17 +103,22 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
           <tbody>{visibleFields.map(({ key, value, source, pending, restart, active_value, default_value }) => {
             const definition = settingDefinition(key)
             const label = definition?.label ?? key
-            const disabled = !definition || source === 'env' || source === 'cli' || updateState.isLoading
+            const disabled = !definition || source === 'env' || source === 'cli' || updateState.isLoading || (key === 'data_folder' && folderPicker.isLoading)
             const selected = edits[key] === null ? default_value : edits[key] ?? value
             const current = typeof selected === 'boolean' ? selected : String(selected)
             const resetLabel = `Reset ${label} to default`
             const common = { id: key, disabled, 'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? `${key}-error` : undefined }
-            return <tr key={key}>
+            return <tr key={key} tabIndex={-1}>
               <th scope="row"><label htmlFor={key}>{label}</label></th>
               <td>
+                <div className={key === "data_folder" ? styles.folderField : undefined}>
                 {typeof current === 'boolean' ? <input {...common} type="checkbox" checked={current} onChange={(event) => change(key, event.target.checked)} />
                   : definition && 'options' in definition ? <select {...common} value={current} onChange={(event) => change(key, event.target.value)}>{definition.options.map((option) => <option key={option} value={option}>{option.toUpperCase()}</option>)}</select>
                     : <input {...common} value={current} onChange={(event) => change(key, event.target.value)} />}
+                {key === 'data_folder' && <Button className={styles.browse} disabled={disabled} onClick={() => void browseFolder()}>
+                  <Icon name="folder-open" />{folderPicker.isLoading ? 'Choosing…' : 'Browse'}
+                </Button>}
+                </div>
                 {errors[key] && <small className={styles.error} id={`${key}-error`}>{errors[key]}</small>}
                 {pending && <small>Active: {String(active_value)}</small>}
               </td>
@@ -117,16 +143,16 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
         <div className={styles.card}>
           <h2>Connection</h2>
           <p>{new URL(connection.origin).host} · Connected at {new Date(lastConnected).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}</p>
-          <Button className={styles.testConnection} disabled={testState.isLoading} onClick={() => void testConnection()}><Icon name="plug" />{testState.isLoading ? 'Testing…' : 'Test connection'}</Button>
+          <Button id="test-connection" className={styles.testConnection} disabled={testState.isLoading} onClick={() => void testConnection()}><Icon name="plug" />{testState.isLoading ? 'Testing…' : 'Test connection'}</Button>
           <button className={styles.forget} onClick={onForget}>Forget this token</button>
         </div>
         <div className={styles.card}>
-          <h2>Appearance</h2>
+          <h2 id="appearance" tabIndex={-1}>Appearance</h2>
           <div className={styles.themes} role="group" aria-label="Theme">
             {themes.map((option) => <button type="button" key={option} aria-pressed={theme === option} onClick={() => dispatch(globalSlice.actions.setTheme(option))}>{option[0].toUpperCase() + option.slice(1)}</button>)}
           </div>
         </div>
-        <div className={styles.card}><h2>Which value wins</h2><ol><li>Command line</li><li>Environment</li><li>Settings file</li><li>Built-in default</li></ol><p className={styles.precedenceNote}>As defined by your backend.</p></div>
+        <div className={styles.card}><h2 id="settings-precedence" tabIndex={-1}>Which value wins</h2><ol><li>Command line</li><li>Environment</li><li>Settings file</li><li>Built-in default</li></ol><p className={styles.precedenceNote}>As defined by your backend.</p></div>
       </aside>
     </div>
   </section>

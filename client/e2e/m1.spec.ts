@@ -16,6 +16,7 @@ test('connects securely, saves settings, switches appearance and forgets the tok
   })
   let jobs: number | null = 2
   let testCalls = 0
+  let chosenFolder: string | null = "C:/Lumi Test Data"
   await page.route(backend + '/api/**', async (route) => {
     const request = route.request()
     const headers = { 'access-control-allow-origin': frontend, 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS', 'access-control-allow-headers': 'authorization,content-type' }
@@ -27,6 +28,10 @@ test('connects securely, saves settings, switches appearance and forgets the tok
         : route.fulfill({ status: 401, headers, json: {} })
     }
     expect(request.headers().authorization).toBe('Bearer ' + jwt)
+    if (request.url().endsWith('/folder-picker')) {
+      expect(request.method()).toBe('POST')
+      return route.fulfill({ headers, json: { path: chosenFolder } })
+    }
     if (request.url().endsWith('/health')) testCalls++
     if (request.url().endsWith('/health')) return route.fulfill({ headers, json: {
       service: 'lumi', status: 'connected', profile: { name: 'Test Operator', display_name: 'Operator', language: 'en-IN' },
@@ -34,6 +39,8 @@ test('connects securely, saves settings, switches appearance and forgets the tok
     } })
     if (request.method() === 'PATCH') jobs = request.postDataJSON().values.max_parallel_jobs
     return route.fulfill({ headers, json: [
+      { key: 'request_timeout_seconds', value: 30, active_value: 30, default_value: 30, source: 'env', restart: false, pending: false },
+      { key: 'data_folder', value: './data', active_value: './data', default_value: './data', source: 'default', restart: true, pending: false },
       { key: 'max_parallel_jobs', value: jobs ?? 2, active_value: 2, default_value: 2, source: jobs === null ? 'default' : 'file', restart: true, pending: jobs !== null && jobs !== 2 },
     ] })
   })
@@ -51,7 +58,29 @@ test('connects securely, saves settings, switches appearance and forgets the tok
   await expect(page.getByText('The LLM key is missing.')).toBeVisible()
   await expect(page.getByText('Connected · 127.0.0.1:8123')).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lumi.connection')!))).toEqual({ origin: backend, token: jwt })
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('combobox', { name: 'Search commands' })
+  await expect(search).toBeFocused()
+  await search.fill('calendar')
+  await expect(page.getByRole('listbox', { name: 'Search results' }).getByText('Coming later')).toBeVisible()
+  await search.fill('timeout')
+  await search.press('Enter')
+  await expect(page.getByRole('row').filter({ hasText: 'Request time-out' })).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await search.fill('  data PATH  ')
+  await expect(page.getByRole('option', { name: 'Data folder Go to this setting' })).toBeVisible()
+  await search.press('Enter')
+  await expect(page).toHaveURL(/settings#data_folder$/)
+  const dataFolder = page.getByRole('textbox', { name: 'Data folder', exact: true })
+  await expect(dataFolder).toBeFocused()
+  await page.getByRole('button', { name: 'Browse' }).click()
+  await expect(dataFolder).toHaveValue('C:/Lumi Test Data')
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await expect(dataFolder).toHaveValue('./data')
+  chosenFolder = null
+  await page.getByRole('button', { name: 'Browse' }).click()
+  await expect(page.getByRole('button', { name: 'Browse' })).toBeEnabled()
+  await expect(dataFolder).toHaveValue('./data')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await expect(page.getByText('Connected to Lumi.')).toBeVisible()
   expect(testCalls).toBeGreaterThanOrEqual(2)
@@ -64,7 +93,12 @@ test('connects securely, saves settings, switches appearance and forgets the tok
   await jobsInput.fill('4')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Restart pending')).toBeVisible()
-  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  await page.getByRole('button', { name: 'Ask or search', exact: false }).click()
+  await search.fill('theme')
+  await expect(page.getByRole('option', { name: 'Light theme Appearance' })).toHaveAttribute('aria-selected', 'true')
+  await search.press('ArrowDown')
+  await expect(page.getByRole('option', { name: 'Dark theme Appearance' })).toHaveAttribute('aria-selected', 'true')
+  await search.press('Enter')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   let releaseHealth!: () => void
   const holdHealth = new Promise<void>((resolve) => { releaseHealth = resolve })

@@ -11,6 +11,7 @@ const healthSchema = z.object({
   today_cost_usd: z.number(),
   dry_run: z.boolean(),
 })
+const folderPickerSchema = z.object({ path: z.string().nullable() })
 const sessionSchema = z.object({ token: jwtValue })
 const valueSchema = z.union([z.string(), z.number(), z.boolean()])
 const fieldsSchema = z.array(z.object({
@@ -28,15 +29,17 @@ export type SettingValue = SettingField['value']
 type SettingsPatch = Record<string, SettingValue | null>
 export type ApiError = { kind: 'token' | 'offline' | 'timeout' | 'cancelled' | 'response'; message: string }
 
-type Call = { path: '/api/session' | '/api/health' | '/api/settings'; connection: Connection; values?: SettingsPatch }
+type Call = { path: '/api/session' | '/api/health' | '/api/settings' | '/api/settings/folder-picker'; connection: Connection; values?: SettingsPatch }
 const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connection, values }, api) => {
   const valid = connectionSchema.safeParse(connection)
   if (!valid.success) return { error: { kind: 'response', message: 'Check your local connection details.' } }
   const { requestTimeout } = (api.getState() as { global: { requestTimeout: number } }).global
-  const deadline = AbortSignal.timeout(path !== '/api/settings' ? 8000 : requestTimeout * 1000)
+  const deadline = AbortSignal.timeout(
+    path === '/api/settings/folder-picker' ? 305_000 : path === '/api/settings' ? requestTimeout * 1000 : 8_000,
+  )
   try {
     const response = await fetch(valid.data.origin + path, {
-      method: path === '/api/session' ? 'POST' : values ? 'PATCH' : 'GET',
+      method: path === '/api/session' || path === '/api/settings/folder-picker' ? 'POST' : values ? 'PATCH' : 'GET',
       headers: { Authorization: `Bearer ${valid.data.token}`, ...(values && { 'Content-Type': 'application/json' }) },
       body: values ? JSON.stringify({ values }) : undefined,
       signal: AbortSignal.any([api.signal, deadline]),
@@ -50,7 +53,13 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
       const body = z.object({ detail: z.string() }).safeParse(json)
       return { error: { kind: 'response', message: body.success ? body.data.detail : 'The backend could not complete the request.' } }
     }
-    const result = (path === '/api/session' ? sessionSchema : path === '/api/health' ? healthSchema : fieldsSchema).safeParse(json)
+    const schemas = {
+      '/api/session': sessionSchema,
+      '/api/health': healthSchema,
+      '/api/settings': fieldsSchema,
+      '/api/settings/folder-picker': folderPickerSchema,
+    }
+    const result = schemas[path].safeParse(json)
     if (result.success) return { data: result.data }
     return { error: { kind: 'response', message: 'This address did not return a valid Lumi response. Check the backend port.' } }
   } catch (error) {
@@ -86,6 +95,9 @@ export const api = createApi({
         const health = await query({ path: '/api/health', connection: { ...connection, token: data.token } })
         return health.error ? { error: health.error } : { data }
       },
+    }),
+    chooseFolder: build.mutation<z.infer<typeof folderPickerSchema>, Connection>({
+      query: (connection) => ({ path: '/api/settings/folder-picker', connection }),
     }),
     testConnection: build.mutation<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),

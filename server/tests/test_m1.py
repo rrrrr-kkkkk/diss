@@ -57,6 +57,22 @@ def test_connection_settings_and_logging(tmp_path):
     assert restarted.active["max_parallel_jobs"] == 4 and restarted.active["api_port"] == 8004
 
 
+def test_folder_picker_requires_session_and_leaves_settings_unchanged(tmp_path, monkeypatch):
+    selected = tmp_path / "chosen folder"
+    selected.mkdir()
+    active = tmp_path / "active folder"
+    settings_path = tmp_path / "settings.json"
+    monkeypatch.setattr("app.modules.settings.controller.choose_directory", lambda initial: str(selected) if initial == active else None)
+    with TestClient(create_app({"LOCAL_API_TOKEN": TOKEN, "DATA_FOLDER": str(active)}, settings_path)) as client:
+        assert client.post("/api/settings/folder-picker").status_code == 401
+        token = client.post("/api/session", headers=ACCESS).json()["token"]
+        auth = {"Authorization": f"Bearer {token}"}
+        response = client.post("/api/settings/folder-picker", headers=auth)
+        assert response.status_code == 200
+        assert response.json() == {"path": str(selected)}
+        assert not settings_path.exists()
+
+
 def test_session_rejects_invalid_claims_and_signatures(tmp_path):
     env = {"LOCAL_API_TOKEN": TOKEN, "DATA_FOLDER": str(tmp_path)}
     app = create_app(env, tmp_path / "settings.json")
