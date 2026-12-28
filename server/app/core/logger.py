@@ -1,0 +1,38 @@
+import json
+import logging
+from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from time import perf_counter
+from uuid import uuid4
+
+
+class Observability:
+    def __init__(self, path, level):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.logger = logging.Logger("lumi", level.upper())
+        self.logger.addHandler(RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8"))
+        self.logger.addHandler(logging.StreamHandler())
+
+    async def record_request(self, request, call_next):
+        run_id = uuid4().hex
+        started = perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            response.headers["X-Run-ID"] = run_id
+            return response
+        finally:
+            route = request.scope.get("route")
+            self.logger.log(logging.ERROR if status >= 500 else logging.WARNING if status >= 400 else logging.INFO, json.dumps({
+                "run_id": run_id,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "operation": getattr(route, "name", "unmatched"),
+                "status": status,
+                "duration_ms": round((perf_counter() - started) * 1000, 2),
+                "cost_usd": None,
+            }))
+
+    def close(self):
+        for handler in self.logger.handlers:
+            handler.close()

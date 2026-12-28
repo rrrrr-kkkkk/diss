@@ -1,0 +1,12 @@
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 12px; border: 1px solid var(--border-strong);
+  border-radius: 7px; background: var(--bg-surface); color: var(--text);
+  font-weight: 600; white-space: nowrap;
+  &:hover:not(:disabled) { background: var(--bg-sunken); }
+  &:disabled { opacity: .55; }
+}
+.primary {
+  background: var(--teal-700); color: var(--teal-50); border-color: var(--teal-700);
+  &:hover:not(:disabled) { background: var(--teal-800); }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Meera Iyer",
+  "display_name": "Meera",
+  "title": "Senior Program Manager",
+  "organization": "Lumora Systems",
+  "location": "Bengaluru, India",
+  "language": "en-IN",
+  "timezone": "Asia/Kolkata",
+  "working_hours": {
+    "days": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri"
+    ],
+    "start": "10:00",
+    "end": "18:00"
+  },
+  "week_starts_on": "Monday",
+  "locale_formats": {
+    "example_number": "1,85,000",
+    "date": "DD/MM/YYYY",
+    "time": "24h",
+    "number_grouping": "lakh-crore",
+    "currency": "INR"
+  },
+  "communication_style": {
+    "formality": "medium",
+    "verbosity": "concise",
+    "tone": "friendly-professional"
+  }
+}

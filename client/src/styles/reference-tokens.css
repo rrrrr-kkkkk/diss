@@ -1,0 +1,65 @@
+:root {
+      /* Brand Scale - Teal */
+      --teal-50: #F0FBF9;
+      --teal-100: #DDF4F1;
+      --teal-200: #BDE9E4;
+      --teal-300: #8FD9D1;
+      --teal-400: #5CC7BD;
+      --teal-500: #3FB8AE;
+      --teal-600: #2A9A91;
+      --teal-700: #1D766F;
+      --teal-800: #165A55;
+
+      /* Roles */
+      --primary: #5CC7BD;
+      --primary-ink: #06302D;
+      --primary-soft: #DDF4F1;
+      --primary-text: #1D766F;
+      --focus: #2A9A91;
+
+      /* Light Surfaces & Text */
+      --bg-base: #F3F8F8;
+      --bg-surface: #FFFFFF;
+      --bg-sunken: #E9F1F1;
+      --border: #DCE6E6;
+      --border-strong: #C2D3D3;
+      --text: #142428;
+      --text-2: #475F65;
+      --text-3: #62797F;
+
+      /* Dark Surfaces & Text */
+      --dark-bg-base: #0C1416;
+      --dark-bg-surface: #132023;
+      --dark-bg-sunken: #0F191B;
+      --dark-border: #24373B;
+      --dark-border-strong: #34494E;
+      --dark-text: #E7F2F2;
+      --dark-text-2: #A4BCBF;
+      --dark-text-3: #84A0A4;
+
+      /* Meaning Colours */
+      --success-bg: #DDF5E7;
+      --success-text: #145C3B;
+      --warning-bg: #FFF1D6;
+      --warning-text: #7A4F00;
+      --error-bg: #FFE0E3;
+      --error-text: #9A2536;
+      --info-bg: #DDEFFB;
+      --info-text: #1E5A85;
+      --assist-bg: #ECE8FF;
+      --assist-text: #4B3AB0;
+      --neutral-bg: #ECEFF3;
+      --neutral-text: #434C5C;
+    }
+
+:root[data-theme="dark"] {
+  --bg-base: var(--dark-bg-base);
+  --bg-surface: var(--dark-bg-surface);
+  --bg-sunken: var(--dark-bg-sunken);
+  --border: var(--dark-border);
+  --border-strong: var(--dark-border-strong);
+  --text: var(--dark-text);
+  --text-2: var(--dark-text-2);
+  --text-3: var(--dark-text-3);
+  color-scheme: dark;
+}

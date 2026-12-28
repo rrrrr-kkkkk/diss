@@ -1,0 +1,67 @@
+from contextlib import asynccontextmanager
+from secrets import token_bytes
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.core.config import ROOT, access_token, environment, local_profile, resolve_path
+from app.core.database import data_path, initialize_database
+from app.core.logger import Observability
+from app.modules.connection.controller import router as connection_router
+from app.modules.settings.controller import router as settings_router
+from app.modules.settings.service import SettingsService
+
+
+def create_app(env=None, settings_path=None, cli=None):
+    env = environment() if env is None else env
+    settings_path = settings_path or resolve_path(env.get("SETTINGS_FILE") or "data/settings.json")
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.token = access_token(env)
+        app.state.session_key = token_bytes(32)
+        app.state.settings = SettingsService(settings_path, env, cli)
+        active = app.state.settings.active
+        app.state.profile = local_profile(env)
+        app.state.llm_key_configured = bool(env.get("OPENAI_API_KEY") or env.get("ANTHROPIC_API_KEY"))
+        initialize_database(env, active["data_folder"])
+        log_file = data_path(active["data_folder"], "logs/app.log")
+        app.state.observer = Observability(log_file, active["log_level"])
+        try:
+            yield
+        finally:
+            app.state.observer.close()
+
+    app = FastAPI(title="Lumi Local API", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?",
+                       allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
+
+    @app.middleware("http")
+    async def observe(request, call_next):
+        return await request.app.state.observer.record_request(request, call_next)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, error: RequestValidationError):
+        return JSONResponse(status_code=422, content={"detail": "Invalid request fields or values"})
+
+    app.include_router(connection_router)
+    app.include_router(settings_router)
+
+    app.mount("/docs-assets", StaticFiles(directory=ROOT / "client/node_modules/swagger-ui-dist", check_dir=False), name="docs-assets")
+
+    @app.get("/docs", include_in_schema=False)
+    def docs():
+        return get_swagger_ui_html(openapi_url="/openapi.json", title="Lumi API",
+                                   swagger_js_url="/docs-assets/swagger-ui-bundle.js",
+                                   swagger_css_url="/docs-assets/swagger-ui.css",
+                                   swagger_favicon_url="/docs-assets/favicon-32x32.png", swagger_ui_parameters={"validatorUrl": None})
+
+    return app
+
+
+app = create_app()
+

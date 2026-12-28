@@ -1,0 +1,5 @@
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; }
+.warning { color: var(--warning-text); background: var(--warning-bg); }
+.error { color: var(--error-text); background: var(--error-bg); }
+.assist { color: var(--assist-text); background: var(--assist-bg); }
+.success { color: var(--success-text); background: var(--success-bg); }

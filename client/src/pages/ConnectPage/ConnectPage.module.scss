@@ -1,0 +1,18 @@
+.card {
+  width: min(100%, 420px); padding: 24px; background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: 12px;
+  > p { color: var(--text-2); margin: 10px 0; }
+  fieldset { display: grid; padding: 0; margin: 0; border: 0; min-width: 0; }
+  label { font-weight: 600; margin: 10px 0 4px; }
+  input { width: 100%; min-width: 0; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-surface); color: var(--text); }
+  input[aria-invalid='true'] { border-color: var(--error-text); background: var(--error-bg); color: var(--error-text); }
+  small { margin-top: 4px; color: var(--text-3); }
+  .error { color: var(--error-text); }
+}
+.heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; h1 { font-size: 18px; } img { width: 28px; height: 28px; } }
+.token { position: relative; input { padding-right: 72px; } button { position: absolute; right: 6px; top: 3px; bottom: 3px; display: flex; gap: 4px; align-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); } }
+.submit { width: 100%; margin-top: 14px; }
+.steps { color: var(--text-2); margin-top: 12px; ol { margin: 4px 0 0; padding-left: 20px; } }
+.spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
