@@ -15,6 +15,8 @@ const RecordsPage = lazy(() => import('./pages/RecordsPage/RecordsPage').then(({
 const SettingsPage = lazy(() => import('./pages/SettingsPage/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })))
 const CalendarPage = lazy(() => import('./pages/CalendarPage/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
 const FilesPage = lazy(() => import('./pages/FilesPage/FilesPage').then(({ FilesPage }) => ({ default: FilesPage })))
+const JobsPage = lazy(() => import('./pages/JobsPage/JobsPage').then(({ JobsPage }) => ({ default: JobsPage })))
+const RemindersPage = lazy(() => import('./pages/RemindersPage/RemindersPage').then(({ RemindersPage }) => ({ default: RemindersPage })))
 const TrashPage = lazy(() => import('./pages/TrashPage/TrashPage').then(({ TrashPage }) => ({ default: TrashPage })))
 
 export function App() {
@@ -93,6 +95,8 @@ export function App() {
       <Route path="/tasks" element={<RecordsPage key="task" kind="task" connection={connection} />} />
       <Route path="/notes" element={<RecordsPage key="note" kind="note" connection={connection} />} />
       <Route path="/calendar" element={<CalendarPage connection={connection} />} />
+      <Route path="/jobs" element={<JobsPage connection={connection} />} />
+      <Route path="/reminders" element={<RemindersPage connection={connection} />} />
       <Route path="/files" element={<FilesPage connection={connection} />} />
       <Route path="/trash" element={<TrashPage connection={connection} />} />
       <Route path="/settings" element={<SettingsPage connection={connection} connectedAt={connectedAt} onForget={forget} />} />

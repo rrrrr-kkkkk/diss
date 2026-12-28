@@ -1,0 +1,9 @@
+{
+  "operation_id": "44b90fcf-8ef1-4afc-bdf5-28422880cc13",
+  "kind": "briefing",
+  "title": "Sample · Daily briefing",
+  "timezone": "Europe/Zurich",
+  "start_local": "2030-03-31T07:30:00",
+  "repeat": "daily",
+  "enabled": true
+}

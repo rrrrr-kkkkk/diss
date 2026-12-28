@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from secrets import token_bytes
 
@@ -23,6 +24,9 @@ from app.modules.records.repository import RecordError, RecordRepository
 from app.modules.records.schema import RecordView
 from app.modules.settings.controller import router as settings_router
 from app.modules.settings.service import SettingsService
+from app.modules.work.controller import router as work_router
+from app.modules.work.runner import WorkRunner
+from app.modules.work.service import WorkService
 
 
 def create_app(env=None, settings_path=None, cli=None):
@@ -46,7 +50,15 @@ def create_app(env=None, settings_path=None, cli=None):
             log_file = data_path(active["data_folder"], "logs/app.log")
             app.state.observer = Observability(log_file, active["log_level"])
             try:
-                yield
+                app.state.work = WorkService(engine, app.state.observer, lambda: app.state.settings.active["max_parallel_jobs"])
+                await asyncio.to_thread(app.state.work.recover_interrupted)
+                closing = asyncio.Event()
+                worker = asyncio.create_task(WorkRunner(app.state.work).run(closing))
+                try:
+                    yield
+                finally:
+                    closing.set()
+                    await worker
             finally:
                 app.state.observer.close()
         finally:
@@ -80,6 +92,7 @@ def create_app(env=None, settings_path=None, cli=None):
     app.include_router(records_router, prefix="/api/v1")
     app.include_router(calendar_router)
     app.include_router(files_router)
+    app.include_router(work_router)
     app.include_router(connection_router)
     app.include_router(settings_router)
 

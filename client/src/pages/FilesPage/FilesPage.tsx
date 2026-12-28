@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { skipToken } from '@reduxjs/toolkit/query'
+import { Link } from 'react-router-dom'
 import { api, message } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 import { Icon } from '../../components/atoms/Icon/Icon'
@@ -47,6 +48,7 @@ export function FilesPage({ connection }: { connection: Connection }) {
   return <section className={styles.page} aria-labelledby="files-title">
     <header className={styles.header}>
       <div><h1 id="files-title">Files</h1><p>Choose a local folder to browse its files and subfolders.</p></div>
+      <Link to="/reminders#uploads-title">Open uploads</Link>
     </header>
     <div className={styles.filesLayout}>
       <section className={styles.card} aria-labelledby="allowed-title">

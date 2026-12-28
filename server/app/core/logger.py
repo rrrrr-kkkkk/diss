@@ -33,6 +33,14 @@ class Observability:
                 "cost_usd": None,
             }))
 
+    def record_job(self, job_id, operation, state, attempts, version):
+        level = logging.ERROR if state == "failed" else logging.WARNING if state == "retrying" else logging.INFO
+        self.logger.log(level, json.dumps({
+            "run_id": f"{job_id}:{version}", "job_id": job_id,
+            "timestamp": datetime.now(timezone.utc).isoformat(), "operation": operation,
+            "state": state, "attempts": attempts,
+        }))
+
     def close(self):
         for handler in self.logger.handlers:
             handler.close()

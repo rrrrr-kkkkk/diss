@@ -10,13 +10,15 @@ import { Icon } from '../../atoms/Icon/Icon'
 import { Banner } from '../../molecules/Banner/Banner'
 import { CommandPalette, type Command } from '../CommandPalette/CommandPalette'
 import { ToastHost } from '../ToastHost/ToastHost'
+import { WorkFeedProvider } from '../../../features/work/WorkFeed'
+import { PendingReviewsButton } from '../../../features/work/ReminderNotifications'
 import styles from './AppShell.module.scss'
 
 const groups = [
   [['Chat', 'message-square', '/chat']],
   [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open']],
-  [['Jobs', 'clock'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot']],
+  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot']],
   [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain']],
   [['Usage & cost', 'coins'], ['Models', 'cpu'], ['Settings', 'settings', '/settings']],
 ]
@@ -85,7 +87,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
   const page = groups.flat().find(([, , path]) => path === location.pathname)?.[0] ?? 'Chat'
   const cost = health.data ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(health.data.today_cost_usd) : null
 
-  return <ToastHost><div className={styles.shell}>
+  return <ToastHost><WorkFeedProvider connection={connection}><div className={styles.shell}>
     <a className={styles.skip} href="#main-content">Skip to content</a>
     <aside className={styles.sidebar}>
       <NavLink className={styles.brand} to="/chat">{logo && <img src={logo} alt="" />}Lumi</NavLink>
@@ -105,6 +107,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
         <strong>{page}</strong>
         <button className={styles.search} onClick={() => setSearchOpen(true)}><Icon name="search" />Ask or search <kbd>Ctrl K</kbd></button>
         <div className={styles.statusGroup}>
+          <PendingReviewsButton />
           <span className={`${styles.status} ${health.isError ? (tokenRejected ? styles.warning : styles.error) : health.data ? styles.success : ''}`}>
             {health.isError ? tokenRejected ? 'Token rejected' : 'Backend not reachable' : !health.data ? 'Connecting…' : `Connected · ${host}`}
           </span>
@@ -126,5 +129,5 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
       </main>
     </div>
     {searchOpen && <CommandPalette commands={commands} onClose={() => setSearchOpen(false)} />}
-  </div></ToastHost>
+  </div></WorkFeedProvider></ToastHost>
 }

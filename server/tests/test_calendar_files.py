@@ -19,7 +19,7 @@ def operation(**body):
 
 @pytest.fixture
 def local(tmp_path):
-    token = "isolated-m3-backend-test-token"
+    token = "isolated-calendar-files-backend-test-token"
     with TestClient(create_app({"LOCAL_API_TOKEN": token, "DATA_FOLDER": str(tmp_path / "data")},
                               tmp_path / "settings.json")) as client:
         for path in (CALENDAR, FOLDERS, "/api/v1/changes"):
@@ -185,7 +185,7 @@ def test_upgrade_retains_existing_m2_record(tmp_path):
     from app.modules.records.schema import CreateRecord
     from sqlalchemy import inspect
 
-    env = {"DATA_FOLDER": str(tmp_path), "LOCAL_API_TOKEN": "isolated-m3-migration-token"}
+    env = {"DATA_FOLDER": str(tmp_path), "LOCAL_API_TOKEN": "isolated-calendar-files-migration-token"}
     engine = make_engine(env)
     config = Config(str(ROOT / "server/alembic.ini"))
     try:
@@ -206,7 +206,7 @@ def test_upgrade_retains_existing_m2_record(tmp_path):
 
 def test_swagger_documentation_examples(local, tmp_path):
     client, headers = local
-    samples = Path(__file__).resolve().parents[2] / "docs" / "swagger" / "m3"
+    samples = Path(__file__).resolve().parents[2] / "docs" / "swagger" / "calendar-files"
 
     def sample(filename):
         return json.loads((samples / filename).read_text(encoding="utf-8"))

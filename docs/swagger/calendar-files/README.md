@@ -1,4 +1,4 @@
-# M3 Swagger examples
+# Calendar and Files Swagger examples
 
 Open [Swagger](http://127.0.0.1:8000/docs) with Lumi's backend running. In **Authorize**, set **LocalAccessToken** to your `LOCAL_API_TOKEN`. Run `POST /api/session` and copy the response's `token` into **LumiSession** in the same dialog.
 

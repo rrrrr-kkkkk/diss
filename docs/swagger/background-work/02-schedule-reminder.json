@@ -1,0 +1,9 @@
+{
+  "operation_id": "886ba2da-1966-42f0-9b36-abd983fe91f4",
+  "kind": "reminder",
+  "title": "Sample · Weekly project check-in",
+  "timezone": "Asia/Kolkata",
+  "start_local": "2030-03-04T09:00:00",
+  "repeat": "weekly",
+  "enabled": true
+}

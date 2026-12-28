@@ -1,7 +1,7 @@
 from alembic import context
 
 from app.core.database import database_url, make_engine
-from app.modules.files.model import metadata
+from app.modules.work.model import metadata
 
 
 def include_name(name, object_type, _):
