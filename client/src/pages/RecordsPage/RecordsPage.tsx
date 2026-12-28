@@ -129,7 +129,7 @@ export function RecordsPage({ connection, kind }: { connection: Connection; kind
               {updatedAt ? ` Showing the last list from ${updatedAt}.` : ' Showing the last list.'}
               {offline && ' Draft edits stay in this browser until you can save.'}
             </Banner>
-          : <div className={styles.empty} role="alert">
+          : <div className={styles.empty} data-state={offline ? 'offline' : 'error'} role="alert">
               <strong>{offline ? 'Backend not reachable' : `Could not load ${name.toLowerCase()}`}</strong>
               <p>{offline ? 'Draft edits stay in this browser until you can save.' : message(list.error, 'Try again to load the list.')}</p>
               <Button primary={!offline} disabled={list.isFetching} onClick={retryList}>{offline ? 'Retry now' : 'Try again'}</Button>

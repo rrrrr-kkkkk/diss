@@ -139,16 +139,19 @@ class RecordRepository:
                 raise RecordError(422, "Messages must belong to a conversation.")
             if parent and parent["kind"] == "message":
                 raise RecordError(422, "A message cannot be a parent.")
-            stamp = now_utc()
-            record = {
-                **self._fields(request.kind, request.fields),
-                "id": str(uuid4()), "parent_id": parent_id, "kind": request.kind, "version": 1,
-                "created_at": stamp, "updated_at": stamp, "archived_at": None, "deleted_at": None,
-            }
-            connection.execute(insert(records).values(**record))
-            return record
+            return self.insert_record(connection, request.kind, request.fields, parent_id)
 
         return self._write("create", request, apply)
+
+    def insert_record(self, connection, kind, fields, parent_id=None):
+        stamp = now_utc()
+        record = {
+            **self._fields(kind, fields),
+            "id": str(uuid4()), "parent_id": parent_id, "kind": kind, "version": 1,
+            "created_at": stamp, "updated_at": stamp, "archived_at": None, "deleted_at": None,
+        }
+        connection.execute(insert(records).values(**record))
+        return record
 
     def get(self, record_id):
         with self.engine.connect() as connection:
@@ -160,6 +163,8 @@ class RecordRepository:
             self._check_version(current, request.version)
             if current["deleted_at"]:
                 raise RecordError(409, "Restore this record before editing it.")
+            if current["kind"] == "event" and ("calendar" in current["details"] or "calendar" in request.fields.details):
+                raise RecordError(422, "Use the calendar endpoint to edit a scheduled event.")
             return self._update(connection, current, self._fields(current["kind"], request.fields))
 
         return self._write("edit", request, apply, record_id)

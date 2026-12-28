@@ -1,0 +1,11 @@
+{
+  "operation_id": "30cc3832-4c3d-4fbb-935b-5ce646643e64",
+  "event": {
+    "title": "Sample · Zurich weekly sync",
+    "start_local": "2027-03-24T09:00",
+    "end_local": "2027-03-24T10:00",
+    "timezone": "Europe/Zurich",
+    "repeat": "weekly",
+    "ends_on": "2027-04-14"
+  }
+}

@@ -14,7 +14,7 @@ import styles from './AppShell.module.scss'
 
 const groups = [
   [['Chat', 'message-square', '/chat']],
-  [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar'], ['Files', 'folder']],
+  [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open']],
   [['Jobs', 'clock'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot']],
   [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain']],

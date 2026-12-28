@@ -35,3 +35,9 @@
 .skeleton div::before, .skeleton div::after { content: ''; height: 9px; border-radius: 4px; background: var(--border); }
 .skeleton div::before { width: 48%; }
 .skeleton div::after { width: 18%; }
+
+.empty[data-state='error'] { color: var(--error-text); border-color: currentColor; background: var(--error-bg); }
+.empty[data-state='offline'] { color: var(--warning-text); border-color: currentColor; background: var(--warning-bg); }
+.empty[data-state] p { color: inherit; }
+:global([data-theme='dark']) .empty[data-state='error'] { background: #40232c; color: #fca9b3; }
+:global([data-theme='dark']) .empty[data-state='offline'] { background: #392e1f; color: #f2c878; }

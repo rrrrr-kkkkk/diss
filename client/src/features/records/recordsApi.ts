@@ -73,7 +73,7 @@ export const recordsApi = api.injectEndpoints({
         connection, path: `/api/records/${encodeURIComponent(id)}/actions`,
         method: 'POST', body, schema: recordSchema,
       }),
-      invalidatesTags: (result) => result ? ['Records', 'History'] : [],
+      invalidatesTags: (result) => result ? ['Records', 'History', ...(result.kind === 'event' ? ['Calendar' as const] : [])] : [],
     }),
     retention: build.mutation<z.infer<typeof retentionSchema>, { connection: Connection; confirm: boolean }>({
       query: ({ connection, confirm }) => ({

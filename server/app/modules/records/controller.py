@@ -11,7 +11,7 @@ from app.modules.records.schema import (
     RecordView, RetentionResult, Sort, Status, View,
 )
 
-router = APIRouter(prefix="/api/records", tags=["Records"], dependencies=[Depends(authenticate)])
+router = APIRouter(prefix="/records", tags=["Records"], dependencies=[Depends(authenticate)])
 Page = Annotated[int, Query(ge=1, le=100_000)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 

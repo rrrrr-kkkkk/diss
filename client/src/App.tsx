@@ -13,6 +13,8 @@ const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').t
 const HomePage = lazy(() => import('./pages/HomePage/HomePage').then(({ HomePage }) => ({ default: HomePage })))
 const RecordsPage = lazy(() => import('./pages/RecordsPage/RecordsPage').then(({ RecordsPage }) => ({ default: RecordsPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })))
+const CalendarPage = lazy(() => import('./pages/CalendarPage/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
+const FilesPage = lazy(() => import('./pages/FilesPage/FilesPage').then(({ FilesPage }) => ({ default: FilesPage })))
 const TrashPage = lazy(() => import('./pages/TrashPage/TrashPage').then(({ TrashPage }) => ({ default: TrashPage })))
 
 export function App() {
@@ -90,6 +92,8 @@ export function App() {
       <Route path="/chat" element={<HomePage connection={connection} />} />
       <Route path="/tasks" element={<RecordsPage key="task" kind="task" connection={connection} />} />
       <Route path="/notes" element={<RecordsPage key="note" kind="note" connection={connection} />} />
+      <Route path="/calendar" element={<CalendarPage connection={connection} />} />
+      <Route path="/files" element={<FilesPage connection={connection} />} />
       <Route path="/trash" element={<TrashPage connection={connection} />} />
       <Route path="/settings" element={<SettingsPage connection={connection} connectedAt={connectedAt} onForget={forget} />} />
     </Route>

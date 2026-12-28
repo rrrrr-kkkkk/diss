@@ -1,0 +1,11 @@
+{
+  "operation_id": "1efb7770-335d-4a5f-bb75-a5b2313c047b",
+  "event": {
+    "title": "Sample · Overlapping review",
+    "start_local": "2027-03-31T09:15",
+    "end_local": "2027-03-31T09:45",
+    "timezone": "Europe/Zurich",
+    "repeat": "none",
+    "ends_on": null
+  }
+}

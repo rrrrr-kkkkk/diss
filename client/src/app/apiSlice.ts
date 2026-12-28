@@ -30,7 +30,7 @@ type SettingsPatch = Record<string, SettingValue | null>
 export type ApiError = { kind: 'token' | 'offline' | 'timeout' | 'cancelled' | 'response'; message: string; status?: number; current?: unknown }
 
 type Call = {
-  path: '/api/session' | '/api/health' | '/api/settings' | '/api/settings/folder-picker' | `/api/records${string}`
+  path: '/api/session' | '/api/health' | '/api/settings' | '/api/settings/folder-picker' | '/api/settings/folder-picker?purpose=files' | `/api/records${string}` | `/api/v1/${string}`
   connection: Connection
   values?: SettingsPatch
   method?: 'GET' | 'POST' | 'PATCH'
@@ -43,7 +43,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
   const { requestTimeout } = (api.getState() as { global: { requestTimeout: number } }).global
   const payload = values ? { values } : body
   const deadline = AbortSignal.timeout(
-    path === '/api/settings/folder-picker' ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000 : requestTimeout * 1000,
+    path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000 : requestTimeout * 1000,
   )
   try {
     const response = await fetch(valid.data.origin + path, {
@@ -85,7 +85,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
 export const api = createApi({
   baseQuery: localQuery,
   serializeQueryArgs: ({ endpointName, queryArgs }) => `${endpointName}:${(queryArgs as Connection).origin}`,
-  tagTypes: ['Settings', 'Health', 'Records', 'History'],
+  tagTypes: ['Settings', 'Health', 'Records', 'History', 'Calendar', 'Folders'],
   endpoints: (build) => ({
     health: build.query<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),
@@ -110,6 +110,11 @@ export const api = createApi({
     }),
     chooseFolder: build.mutation<z.infer<typeof folderPickerSchema>, Connection>({
       query: (connection) => ({ path: '/api/settings/folder-picker', connection }),
+    }),
+    chooseWorkspaceFolder: build.mutation<z.infer<typeof folderPickerSchema>, Connection>({
+      query: (connection) => ({
+        path: '/api/settings/folder-picker?purpose=files', connection, method: 'POST', schema: folderPickerSchema,
+      }),
     }),
     testConnection: build.mutation<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),

@@ -7,10 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import ROOT, access_token, environment, local_profile, resolve_path
 from app.core.database import data_path, initialize_database, make_engine
 from app.core.logger import Observability
+from app.core.request_limits import RequestLimits
+from app.modules.calendar.controller import router as calendar_router
+from app.modules.calendar.service import CalendarService
+from app.modules.files.controller import router as files_router
+from app.modules.files.service import FolderService
 from app.modules.connection.controller import router as connection_router
 from app.modules.records.controller import router as records_router
 from app.modules.records.repository import RecordError, RecordRepository
@@ -35,6 +41,8 @@ def create_app(env=None, settings_path=None, cli=None):
         try:
             initialize_database(engine)
             app.state.records = RecordRepository(engine)
+            app.state.calendar = CalendarService(app.state.records)
+            app.state.files = FolderService(engine)
             log_file = data_path(active["data_folder"], "logs/app.log")
             app.state.observer = Observability(log_file, active["log_level"])
             try:
@@ -45,6 +53,7 @@ def create_app(env=None, settings_path=None, cli=None):
             engine.dispose()
 
     app = FastAPI(title="Lumi Local API", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(RequestLimits)
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?",
                        allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
 
@@ -56,6 +65,10 @@ def create_app(env=None, settings_path=None, cli=None):
     async def validation_error(request: Request, error: RequestValidationError):
         return JSONResponse(status_code=422, content={"detail": "Invalid request fields or values"})
 
+    @app.exception_handler(OperationalError)
+    async def database_error(request: Request, error: OperationalError):
+        return JSONResponse(status_code=503, content={"detail": "Local storage is unavailable. Check permissions and retry."})
+
     @app.exception_handler(RecordError)
     async def record_error(request: Request, error: RecordError):
         detail = str(error)
@@ -63,7 +76,10 @@ def create_app(env=None, settings_path=None, cli=None):
             detail = {"message": detail, "current": RecordView.model_validate(error.current).model_dump(mode="json")}
         return JSONResponse(status_code=error.status, content={"detail": detail})
 
-    app.include_router(records_router)
+    app.include_router(records_router, prefix="/api", include_in_schema=False)
+    app.include_router(records_router, prefix="/api/v1")
+    app.include_router(calendar_router)
+    app.include_router(files_router)
     app.include_router(connection_router)
     app.include_router(settings_router)
 

@@ -12,15 +12,21 @@ export function HomePage({ connection }: { connection: Connection }) {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const illustration = asset('illustrations', 'ill-success.svg')
 
-  return <section className={styles.home}>
-    <div className={styles.welcome}>
-      {illustration && <img src={illustration} alt="" />}
-      <h1>{data ? `${greeting}, ${data.profile.display_name}` : 'Lumi'}</h1>
-      <p>Open Settings to manage your connection and runtime preferences.</p>
-    </div>
-    <div className={styles.composer}>
-      <input aria-label="Message Lumi" placeholder="Message Lumi…" disabled />
-      <button disabled>Send</button>
+  return <section className={styles.home} aria-label="Chat">
+    <aside className={styles.history} aria-label="Chat history">
+      <h2>Chats</h2>
+      <button disabled><span aria-hidden="true">+</span> New chat</button>
+    </aside>
+    <div className={styles.conversation}>
+      <div className={styles.welcome}>
+        {illustration && <img src={illustration} alt="" />}
+        <h1>{data ? `${greeting}, ${data.profile.display_name}` : 'Lumi'}</h1>
+        <p>Chat streaming will be available in Milestone 4.</p>
+      </div>
+      <div className={styles.composer}>
+        <input aria-label="Message Lumi" placeholder="Message Lumi…" disabled />
+        <button disabled>Send</button>
+      </div>
     </div>
   </section>
 }

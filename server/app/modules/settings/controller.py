@@ -1,4 +1,5 @@
 from subprocess import SubprocessError, TimeoutExpired
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
@@ -17,10 +18,12 @@ def get_settings(request: Request):
 
 
 @router.post("/settings/folder-picker")
-def open_folder_picker(request: Request):
+def open_folder_picker(request: Request, purpose: Literal["data", "files"] = "data"):
     folder = request.app.state.settings.active["data_folder"]
     try:
-        return {"path": choose_directory(resolve_path(folder))}
+        initial = resolve_path(folder)
+        path = choose_directory(initial, for_files=True) if purpose == "files" else choose_directory(initial)
+        return {"path": path}
     except BlockingIOError as error:
         raise HTTPException(409, str(error)) from None
     except TimeoutExpired:

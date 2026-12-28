@@ -62,7 +62,7 @@ test('connects securely, saves settings, switches appearance and forgets the tok
   const search = page.getByRole('combobox', { name: 'Search commands' })
   await expect(search).toBeFocused()
   await search.fill('calendar')
-  await expect(page.getByRole('listbox', { name: 'Search results' }).getByText('Coming later')).toBeVisible()
+  await expect(page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: 'Calendar Open page' })).toBeVisible()
   await search.fill('timeout')
   await search.press('Enter')
   await expect(page.getByRole('row').filter({ hasText: 'Request time-out' })).toBeFocused()
