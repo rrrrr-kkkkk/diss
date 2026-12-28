@@ -1,6 +1,8 @@
-# Lumi · Milestone 1
+# Lumi
 
-Lumi is a local FastAPI and React application. M1 includes local connection and authentication, navigation, runtime settings, appearance, structured request logging, and the SQLite migration baseline.
+Lumi is a local FastAPI and React application. M1 includes local connection and authentication, navigation, runtime settings, appearance, structured request logging, and the SQLite migration baseline. M2 adds versioned local records and the Tasks and Notes screens.
+
+[M1 implementation guide](docs/M1-guide.md) · [M1 plan](docs/M1.md) · [M2 guide and plan](docs/M2.md)
 
 ## Start on Windows
 
@@ -42,6 +44,17 @@ Command-line options take precedence over process environment and `.env`, follow
 
 The server applies safe settings immediately. Port, data folder and job concurrency apply on restart. Use a row’s reset button and save to restore its built-in default. After restarting with a new Data folder, Lumi initializes its SQLite database and writes new logs inside that folder. Relative DATABASE_URL filenames resolve inside that folder. The settings file records the selected location. Existing database and log files stay in their original location unless you move them while the backend is stopped. Supply the Lumi artwork and tokens under `client/src/assets/`.
 
+## Preview the production frontend
+
+Keep the backend running and run these commands from the project root:
+
+```powershell
+npm.cmd --prefix client run build
+npm.cmd --prefix client run preview
+```
+
+Open [the production preview](http://127.0.0.1:4173) for Lighthouse checks. Choose the relevant screen and desktop or mobile profile when comparing results.
+
 ## Verify
 
 ```powershell
@@ -55,4 +68,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Run `alembic upgrade head` against the committed revisions when setting up a fresh database.
+Run `alembic upgrade head` against the committed revisions when updating an existing database. The M2 head is `0002_m2`.

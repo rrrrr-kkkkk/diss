@@ -1,0 +1,12 @@
+.stack {
+  position: fixed; z-index: 10; inset: auto 16px 16px auto; display: grid; gap: 8px;
+  width: min(390px, calc(100vw - 32px)); pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 8px; padding: 9px 10px; pointer-events: auto;
+  border: 1px solid currentColor; border-radius: 8px; overflow-wrap: anywhere;
+}
+.toast p { flex: 1; min-width: 0; font-weight: 600; }
+.success { background: var(--success-bg); color: var(--success-text); }
+.error { background: var(--error-bg); color: var(--error-text); }
+.close { background: transparent; color: inherit; border: 0; border-radius: 4px; min-width: 28px; min-height: 28px; font-size: 20px; }

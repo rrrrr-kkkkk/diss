@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../../app/apiSlice'
 import type { Connection } from '../../../app/connection'
@@ -9,11 +9,12 @@ import { asset } from '../../../utils/assets'
 import { Icon } from '../../atoms/Icon/Icon'
 import { Banner } from '../../molecules/Banner/Banner'
 import { CommandPalette, type Command } from '../CommandPalette/CommandPalette'
+import { ToastHost } from '../ToastHost/ToastHost'
 import styles from './AppShell.module.scss'
 
 const groups = [
   [['Chat', 'message-square', '/chat']],
-  [['Tasks', 'list-checks'], ['Notes', 'sticky-note'], ['Calendar', 'calendar'], ['Files', 'folder']],
+  [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar'], ['Files', 'folder']],
   [['Documents', 'book-open']],
   [['Jobs', 'clock'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot']],
   [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain']],
@@ -27,6 +28,7 @@ const settingKeywords: Record<string, string> = {
   max_parallel_jobs: 'concurrency background jobs',
   api_port: 'backend server port address',
   data_folder: 'browse path directory storage location',
+  trash_retention_days: 'deleted records cleanup expiry retention',
 }
 
 const searchItems = [
@@ -80,10 +82,11 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
   const logo = asset('brand', 'logo-mark.svg')
   const tokenRejected = health.error && 'kind' in health.error && health.error.kind === 'token'
   const missingKey = health.data && !health.data.llm_key_configured
-  const page = location.pathname === '/settings' ? 'Settings' : 'Chat'
+  const page = groups.flat().find(([, , path]) => path === location.pathname)?.[0] ?? 'Chat'
   const cost = health.data ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(health.data.today_cost_usd) : null
 
-  return <div className={styles.shell}>
+  return <ToastHost><div className={styles.shell}>
+    <a className={styles.skip} href="#main-content">Skip to content</a>
     <aside className={styles.sidebar}>
       <NavLink className={styles.brand} to="/chat">{logo && <img src={logo} alt="" />}Lumi</NavLink>
       <nav aria-label="Main navigation">
@@ -118,8 +121,10 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
           </Banner>}
         {health.data?.dry_run && <Banner tone="assist"><strong>Dry run is on.</strong> Actions are previewed before they change anything.</Banner>}
       </div>
-      <main className={styles.content}><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className={styles.content}>
+        <Suspense fallback={<p className={styles.loading} role="status">Loading page…</p>}><Outlet /></Suspense>
+      </main>
     </div>
     {searchOpen && <CommandPalette commands={commands} onClose={() => setSearchOpen(false)} />}
-  </div>
+  </div></ToastHost>
 }

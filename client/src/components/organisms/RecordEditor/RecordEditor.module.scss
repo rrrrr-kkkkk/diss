@@ -1,0 +1,36 @@
+.editor { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-surface); }
+.header, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.header { justify-content: space-between; }
+.header h2 { font-size: 17px; overflow-wrap: anywhere; }
+.header p, .conflict p { color: var(--text-2); }
+.editor form, .editor fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.editor label { display: grid; gap: 4px; font-weight: 600; min-width: 0; }
+.editor input:not([type='checkbox']), .editor select, .editor textarea {
+  min-width: 0; width: 100%; border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 8px;
+  background: var(--bg-surface); color: var(--text); font: inherit; font-weight: 400;
+}
+.editor textarea { resize: vertical; }
+.fields { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.editor .check { display: flex; gap: 6px; align-items: center; }
+.conflict { display: grid; gap: 10px; background: var(--warning-bg); color: var(--warning-text); border-radius: 8px; padding: 10px; }
+.conflict h3 { margin: 0; font-size: 15px; }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.compare section { background: var(--bg-surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; overflow-wrap: anywhere; }
+.compare pre { white-space: pre-wrap; max-height: 200px; overflow: auto; }
+.overdue { color: var(--error-text); font-weight: 700; }
+.conflict small { display: block; color: var(--text-2); }
+.conflict details pre { white-space: pre-wrap; overflow: auto; max-height: 180px; }
+.headerActions, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.headerActions, .footer .actions, .conflict .actions { justify-content: flex-end; }
+.footer { justify-content: space-between; }
+.footer .actions { margin-left: auto; }
+.saveStatus { padding: 3px 8px; border-radius: 999px; background: var(--bg-sunken); font-size: 12px; }
+.header .saved { color: var(--success-text); background: var(--success-bg); }
+.header .unsaved { color: var(--warning-text); background: var(--warning-bg); }
+.hint { color: var(--text-3); }
+.conflictDialog {
+  width: min(750px, calc(100% - 24px)); padding: 16px; max-height: calc(100dvh - 24px);
+  border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-surface); color: var(--text);
+  &::backdrop { background: color-mix(in srgb, var(--dark-bg-base) 58%, transparent); }
+}
+.conflictDialog .conflict { padding: 0; background: transparent; color: inherit; }

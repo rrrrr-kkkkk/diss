@@ -10,12 +10,8 @@ import './styles/global.scss'
 
 const localTokens = import.meta.glob('./assets/tokens/tokens.css')
 const favicon = asset('brand', 'favicon.svg')
-if (favicon) {
-  const link = document.createElement('link')
-  link.rel = 'icon'
-  link.href = favicon
-  document.head.append(link)
-}
+const faviconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+if (favicon && faviconLink) faviconLink.href = favicon
 async function start() {
   await localTokens['./assets/tokens/tokens.css']?.()
   createRoot(document.getElementById('root')!).render(

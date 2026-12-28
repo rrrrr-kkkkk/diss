@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api } from './app/apiSlice'
 import { loadConnection, saveConnection, type Connection } from './app/connection'
 import { globalSlice } from './app/globalSlice'
 import { useAppDispatch, useAppSelector } from './app/store'
-import { AppShell } from './components/organisms/AppShell/AppShell'
 import { ConnectPage } from './pages/ConnectPage/ConnectPage'
 import { AuthLayout } from './components/templates/AuthLayout/AuthLayout'
 import { Button } from './components/atoms/Button/Button'
 import { Banner } from './components/molecules/Banner/Banner'
 import styles from './App.module.scss'
-import { HomePage } from './pages/HomePage/HomePage'
-import { SettingsPage } from './pages/SettingsPage/SettingsPage'
+const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').then(({ AppShell }) => ({ default: AppShell })))
+const HomePage = lazy(() => import('./pages/HomePage/HomePage').then(({ HomePage }) => ({ default: HomePage })))
+const RecordsPage = lazy(() => import('./pages/RecordsPage/RecordsPage').then(({ RecordsPage }) => ({ default: RecordsPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })))
+const TrashPage = lazy(() => import('./pages/TrashPage/TrashPage').then(({ TrashPage }) => ({ default: TrashPage })))
 
 export function App() {
   const [connection, setConnection] = useState(loadConnection)
@@ -83,11 +85,14 @@ export function App() {
     </section>
   </AuthLayout>
 
-  return <Routes>
+  return <Suspense fallback={<main role="status">Loading workspace…</main>}><Routes>
     <Route element={<AppShell connection={connection} onForget={forget} />}>
       <Route path="/chat" element={<HomePage connection={connection} />} />
+      <Route path="/tasks" element={<RecordsPage key="task" kind="task" connection={connection} />} />
+      <Route path="/notes" element={<RecordsPage key="note" kind="note" connection={connection} />} />
+      <Route path="/trash" element={<TrashPage connection={connection} />} />
       <Route path="/settings" element={<SettingsPage connection={connection} connectedAt={connectedAt} onForget={forget} />} />
     </Route>
     <Route path="*" element={<Navigate to="/chat" replace />} />
-  </Routes>
+  </Routes></Suspense>
 }

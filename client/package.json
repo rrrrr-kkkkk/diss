@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --strictPort",
     "test": "vitest run src",
     "lint": "eslint .",
     "test:e2e": "playwright test"

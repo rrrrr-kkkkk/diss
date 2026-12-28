@@ -1,11 +1,18 @@
 from alembic import context
 
-from app.core.database import database_url, make_engine, metadata
+from app.core.database import database_url, make_engine
+from app.modules.records.model import metadata
+
+
+def include_name(name, object_type, _):
+    return object_type != "table" or not name.startswith("record_search")
 
 
 def migrate_connection(connection):
-    context.configure(connection=connection, target_metadata=metadata, render_as_batch=True)
+    context.configure(connection=connection, target_metadata=metadata, render_as_batch=True, include_name=include_name, transactional_ddl=True)
     with context.begin_transaction():
+        if not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
         context.run_migrations()
 
 

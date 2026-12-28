@@ -27,21 +27,29 @@ const fieldsSchema = z.array(z.object({
 export type SettingField = z.infer<typeof fieldsSchema>[number]
 export type SettingValue = SettingField['value']
 type SettingsPatch = Record<string, SettingValue | null>
-export type ApiError = { kind: 'token' | 'offline' | 'timeout' | 'cancelled' | 'response'; message: string }
+export type ApiError = { kind: 'token' | 'offline' | 'timeout' | 'cancelled' | 'response'; message: string; status?: number; current?: unknown }
 
-type Call = { path: '/api/session' | '/api/health' | '/api/settings' | '/api/settings/folder-picker'; connection: Connection; values?: SettingsPatch }
-const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connection, values }, api) => {
+type Call = {
+  path: '/api/session' | '/api/health' | '/api/settings' | '/api/settings/folder-picker' | `/api/records${string}`
+  connection: Connection
+  values?: SettingsPatch
+  method?: 'GET' | 'POST' | 'PATCH'
+  body?: unknown
+  schema?: z.ZodTypeAny
+}
+const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connection, values, method, body, schema }, api) => {
   const valid = connectionSchema.safeParse(connection)
   if (!valid.success) return { error: { kind: 'response', message: 'Check your local connection details.' } }
   const { requestTimeout } = (api.getState() as { global: { requestTimeout: number } }).global
+  const payload = values ? { values } : body
   const deadline = AbortSignal.timeout(
-    path === '/api/settings/folder-picker' ? 305_000 : path === '/api/settings' ? requestTimeout * 1000 : 8_000,
+    path === '/api/settings/folder-picker' ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000 : requestTimeout * 1000,
   )
   try {
     const response = await fetch(valid.data.origin + path, {
-      method: path === '/api/session' || path === '/api/settings/folder-picker' ? 'POST' : values ? 'PATCH' : 'GET',
-      headers: { Authorization: `Bearer ${valid.data.token}`, ...(values && { 'Content-Type': 'application/json' }) },
-      body: values ? JSON.stringify({ values }) : undefined,
+      method: method ?? (path === '/api/session' || path === '/api/settings/folder-picker' ? 'POST' : values ? 'PATCH' : 'GET'),
+      headers: { Authorization: `Bearer ${valid.data.token}`, ...(payload !== undefined && { 'Content-Type': 'application/json' }) },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
       signal: AbortSignal.any([api.signal, deadline]),
       redirect: 'error',
       credentials: 'omit',
@@ -50,16 +58,20 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
     if (response.status === 401) return { error: { kind: 'token', message: path === '/api/session' ? 'Check for a space at the end, or copy the token again from your backend settings.' : 'Your session expired or was rejected. Connect again.' } }
     const json: unknown = await response.json()
     if (!response.ok) {
-      const body = z.object({ detail: z.string() }).safeParse(json)
-      return { error: { kind: 'response', message: body.success ? body.data.detail : 'The backend could not complete the request.' } }
+      const errorBody = z.object({ detail: z.union([z.string(), z.object({ message: z.string(), current: z.unknown() })]) }).safeParse(json)
+      const detail = errorBody.success ? errorBody.data.detail : undefined
+      return { error: { kind: 'response', status: response.status,
+        message: typeof detail === 'string' ? detail : detail?.message ?? 'The backend could not complete the request.',
+        current: typeof detail === 'object' ? detail.current : undefined,
+      } }
     }
-    const schemas = {
+    const schemas: Record<string, z.ZodTypeAny> = {
       '/api/session': sessionSchema,
       '/api/health': healthSchema,
       '/api/settings': fieldsSchema,
       '/api/settings/folder-picker': folderPickerSchema,
     }
-    const result = schemas[path].safeParse(json)
+    const result = (schema ?? schemas[path]).safeParse(json)
     if (result.success) return { data: result.data }
     return { error: { kind: 'response', message: 'This address did not return a valid Lumi response. Check the backend port.' } }
   } catch (error) {
@@ -73,7 +85,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
 export const api = createApi({
   baseQuery: localQuery,
   serializeQueryArgs: ({ endpointName, queryArgs }) => `${endpointName}:${(queryArgs as Connection).origin}`,
-  tagTypes: ['Settings', 'Health'],
+  tagTypes: ['Settings', 'Health', 'Records', 'History'],
   endpoints: (build) => ({
     health: build.query<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),

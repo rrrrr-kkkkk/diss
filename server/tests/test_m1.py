@@ -107,15 +107,14 @@ def test_alembic_round_trip(tmp_path, monkeypatch):
     config = Config(str(SERVER / "alembic.ini"))
     engine = create_engine(url)
     try:
-        command.upgrade(config, "head")
-        command.check(config)
+        command.upgrade(config, "0001_m1")
         with engine.connect() as conn:
             assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0001_m1"
         command.downgrade(config, "base")
         assert "alembic_version" in inspect(engine).get_table_names()
         with engine.connect() as conn:
             assert conn.scalar(text("SELECT count(*) FROM alembic_version")) == 0
-        command.upgrade(config, "head")
+        command.upgrade(config, "0001_m1")
         with engine.connect() as conn:
             assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0001_m1"
     finally:

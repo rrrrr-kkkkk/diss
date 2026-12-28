@@ -9,9 +9,12 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import ROOT, access_token, environment, local_profile, resolve_path
-from app.core.database import data_path, initialize_database
+from app.core.database import data_path, initialize_database, make_engine
 from app.core.logger import Observability
 from app.modules.connection.controller import router as connection_router
+from app.modules.records.controller import router as records_router
+from app.modules.records.repository import RecordError, RecordRepository
+from app.modules.records.schema import RecordView
 from app.modules.settings.controller import router as settings_router
 from app.modules.settings.service import SettingsService
 
@@ -28,13 +31,18 @@ def create_app(env=None, settings_path=None, cli=None):
         active = app.state.settings.active
         app.state.profile = local_profile(env)
         app.state.llm_key_configured = bool(env.get("OPENAI_API_KEY") or env.get("ANTHROPIC_API_KEY"))
-        initialize_database(env, active["data_folder"])
-        log_file = data_path(active["data_folder"], "logs/app.log")
-        app.state.observer = Observability(log_file, active["log_level"])
+        engine = make_engine(env, active["data_folder"])
         try:
-            yield
+            initialize_database(engine)
+            app.state.records = RecordRepository(engine)
+            log_file = data_path(active["data_folder"], "logs/app.log")
+            app.state.observer = Observability(log_file, active["log_level"])
+            try:
+                yield
+            finally:
+                app.state.observer.close()
         finally:
-            app.state.observer.close()
+            engine.dispose()
 
     app = FastAPI(title="Lumi Local API", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?",
@@ -48,6 +56,14 @@ def create_app(env=None, settings_path=None, cli=None):
     async def validation_error(request: Request, error: RequestValidationError):
         return JSONResponse(status_code=422, content={"detail": "Invalid request fields or values"})
 
+    @app.exception_handler(RecordError)
+    async def record_error(request: Request, error: RecordError):
+        detail = str(error)
+        if error.current is not None:
+            detail = {"message": detail, "current": RecordView.model_validate(error.current).model_dump(mode="json")}
+        return JSONResponse(status_code=error.status, content={"detail": detail})
+
+    app.include_router(records_router)
     app.include_router(connection_router)
     app.include_router(settings_router)
 

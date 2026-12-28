@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '../../app/store'
 import { Button } from '../../components/atoms/Button/Button'
 import { Icon } from '../../components/atoms/Icon/Icon'
 import { Banner } from '../../components/molecules/Banner/Banner'
+import { useToast } from '../../components/organisms/ToastHost/ToastHost'
 import { asset } from '../../utils/assets'
 import { settingDefinition } from './validation'
 import styles from './SettingsPage.module.scss'
@@ -14,6 +15,7 @@ import styles from './SettingsPage.module.scss'
 const themes: Theme[] = ['light', 'dark', 'system']
 
 export function SettingsPage({ connection, connectedAt, onForget }: { connection: Connection; connectedAt: number; onForget: () => void }) {
+  const notify = useToast()
   const settings = api.useSettingsQuery(connection)
   const [update, updateState] = api.useUpdateSettingsMutation()
   const [chooseFolder, folderPicker] = api.useChooseFolderMutation()
@@ -55,7 +57,8 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
     try {
       const fields = await update({ connection, values }).unwrap()
       setEdits({})
-      setFeedback({ tone: 'success', text: fields.some((field) => field.pending) ? 'Settings saved. Pending changes apply after restart.' : 'Settings saved.' })
+      setFeedback(undefined)
+      notify({ text: fields.some((field) => field.pending) ? 'Settings saved. Pending changes apply after restart.' : 'Settings saved.' })
     } catch (error) {
       setFeedback({ tone: 'error', text: message(error, 'Could not save settings.') })
     }
@@ -119,6 +122,7 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
                   <Icon name="folder-open" />{folderPicker.isLoading ? 'Choosing…' : 'Browse'}
                 </Button>}
                 </div>
+                {key === 'trash_retention_days' && <small>Days before an item qualifies for permanent cleanup.</small>}
                 {errors[key] && <small className={styles.error} id={`${key}-error`}>{errors[key]}</small>}
                 {pending && <small>Active: {String(active_value)}</small>}
               </td>
@@ -135,7 +139,12 @@ export function SettingsPage({ connection, connectedAt, onForget }: { connection
                 {pending && <small>Restart pending</small>}
               </td>
             </tr>
-          })}</tbody>
+          })}
+          {!visibleFields.some(({ key }) => key === 'trash_retention_days') && <tr id="trash_retention_days" tabIndex={-1}>
+            <th scope="row">Trash retention (days)</th>
+            <td colSpan={3}>Restart the updated Lumi backend and reconnect to load this setting.</td>
+          </tr>}
+          </tbody>
         </table>}
       </div>
       </div>

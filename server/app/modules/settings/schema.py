@@ -13,6 +13,7 @@ class RuntimeValues(BaseModel):
     max_parallel_jobs: int = Field(default=2, ge=1, le=16)
     api_port: int = Field(default=8000, ge=1, le=65535)
     data_folder: str = Field(default="./data", min_length=1, max_length=512)
+    trash_retention_days: int = Field(default=30, ge=1, le=3650)
     default_timezone: str = "Asia/Kolkata"
     default_currency: Literal["USD", "INR", "EUR", "GBP"] = "USD"
     dry_run_default: bool = False

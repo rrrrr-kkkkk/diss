@@ -1,0 +1,16 @@
+.page { display: grid; gap: 12px; padding: 16px; }
+.header, .toolbar, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.header, .toolbar { justify-content: space-between; }
+.header h1 { font-size: 22px; }
+.header p, .metadata, .toolbar span { color: var(--text-2); }
+.header a { text-underline-offset: 2px; font-weight: 600; }
+.card, .list {
+  padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface);
+}
+.card { display: grid; gap: 8px; }
+.toolbar select { color: var(--text); background: var(--bg-surface); border: 1px solid var(--border-strong); padding: 4px 7px; border-radius: 6px; }
+.list { list-style: none; margin: 0; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; overflow-wrap: anywhere; }
+.list li + li { border-top: 1px solid var(--border); }
+.metadata { font-size: 12px; }
+.kind { text-transform: capitalize; }

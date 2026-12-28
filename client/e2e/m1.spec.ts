@@ -86,6 +86,7 @@ test('connects securely, saves settings, switches appearance and forgets the tok
   expect(testCalls).toBeGreaterThanOrEqual(2)
   await expect(page.getByLabel('Time zone')).toHaveCount(0)
   await expect(page.getByText('As defined by your backend.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Restart the updated Lumi backend and reconnect to load this setting.')).toBeVisible()
   const jobsInput = page.getByRole('textbox', { name: 'Max parallel background jobs', exact: true })
   await jobsInput.fill('abc')
   await expect(page.getByText('Enter a whole number between 1 and 16.')).toBeVisible()
