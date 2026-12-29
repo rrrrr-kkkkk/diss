@@ -2,7 +2,7 @@
 
 Lumi is a local FastAPI and React application. M1 includes local connection and authentication, navigation, runtime settings, appearance, structured request logging, and the SQLite migration baseline. M2 adds versioned local records and the Tasks and Notes screens. Calendar and Files add recurrence and folder access controls. Background Work adds live Chat, a Job Queue, Reminders, Daily Briefing, and File Imports.
 
-[M1 implementation guide](docs/M1-guide.md) · [M1 plan](docs/M1.md) · [M2 guide and plan](docs/M2.md) · [Calendar and Files](docs/calendar-and-files.md) · [Background Work](docs/background-work.md)
+[M1 implementation guide](docs/M1-guide.md) · [M1 plan](docs/M1.md) · [M2 guide and plan](docs/M2.md) · [Calendar and Files](docs/calendar-and-files.md) · [Background Work](docs/background-work.md) · [Models and Assistants](docs/models-and-assistants.md)
 
 ## Start on Windows
 
@@ -68,4 +68,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0005_work_item_lifecycle`.
+Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0006_models_and_assistants`.

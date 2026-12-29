@@ -62,7 +62,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
 
   return <ToastContext.Provider value={notify}>
     {children}
-    {notices.length > 0 && <section className={`${styles.stack} ${pathname === '/chat' ? styles.chatStack : ''}`} aria-label="Notifications">
+    {notices.length > 0 && <section className={`${styles.stack} ${['/chat', '/assistants'].includes(pathname) ? styles.chatStack : ''}`} aria-label="Notifications">
       {notices.map((notice) => <ToastItem key={notice.id} notice={notice} dismiss={dismiss} notify={notify} />)}
     </section>}
   </ToastContext.Provider>

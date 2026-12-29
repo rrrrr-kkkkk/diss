@@ -2,6 +2,7 @@ import { expect, test as base } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -17,8 +18,9 @@ async function availablePort() {
   return address.port
 }
 
-export const test = base.extend<{ workspace: { folder: string; backend: string }; connected: boolean }>({
-  workspace: async ({ request }, use) => {
+export const test = base.extend<{ workspace: { folder: string; backend: string }; connected: boolean; mockModels: boolean }>({
+  mockModels: [false, { option: true }],
+  workspace: async ({ request, mockModels }, use) => {
     const root = fileURLToPath(new URL('../../', import.meta.url))
     const temporaryRoot = await realpath(tmpdir())
     const folder = await realpath(await mkdtemp(join(temporaryRoot, 'lumi-browser-e2e-')))
@@ -29,9 +31,34 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
     const python = process.platform === 'win32'
       ? join(root, '.venv', 'Scripts', 'python.exe')
       : join(root, '.venv', 'bin', 'python')
+    const provider = mockModels ? createHttpServer((request, response) => {
+      response.setHeader('Content-Type', 'application/json')
+      if (request.method === 'GET' && request.url === '/v1/models/browser-model') {
+        response.end(JSON.stringify({ id: 'browser-model' }))
+      } else if (request.method === 'POST' && request.url === '/v1/chat/completions') {
+        request.resume()
+        response.end(JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({
+            answer: '**Invoice follow-up**\n\n[External example](https://example.com)\n\n<script>unsafe()</script>',
+            action: { type: 'create_task', title: 'Review client invoice', due: null, body: '' },
+          }) } }],
+          usage: { prompt_tokens: 100, completion_tokens: 20 },
+        }))
+      } else {
+        response.statusCode = 404
+        response.end('{}')
+      }
+    }) : undefined
+    if (provider) {
+      provider.listen(0, '127.0.0.1')
+      await once(provider, 'listening')
+    }
+    const providerAddress = provider?.address()
+    const providerEnv = providerAddress && typeof providerAddress !== 'string'
+      ? { LUMI_COMPATIBLE_BASE_URL: `http://127.0.0.1:${providerAddress.port}/v1`, LUMI_COMPATIBLE_API_KEY: 'browser-mock-credential' } : {}
     const child = spawn(python, ['-m', 'app', '--port', String(port)], {
       cwd: join(root, 'server'), windowsHide: true,
-      env: { ...process.env, LOCAL_API_TOKEN: token, DATA_FOLDER: folder, DATABASE_URL: 'sqlite:///test.db', SETTINGS_FILE: join(folder, 'settings.json') },
+      env: { ...process.env, ...providerEnv, LOCAL_API_TOKEN: token, DATA_FOLDER: folder, DATABASE_URL: 'sqlite:///test.db', SETTINGS_FILE: join(folder, 'settings.json') },
       stdio: ['ignore', 'ignore', 'pipe'],
     })
     let serverLog = ''
@@ -53,6 +80,7 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
         }
       }
       await stopped
+      provider?.close()
       await rm(folder, { recursive: true, force: true, maxRetries: 5 })
     }
   },

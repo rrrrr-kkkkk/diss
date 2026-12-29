@@ -1,12 +1,13 @@
 import asyncio
 import json
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.security import authenticate
-from app.modules.work.schema import ChatInput, ChunkInput, CreateSchedule, EditSchedule, JobAction, QueueState, ReviewAction, ScheduleAction, UploadAction, UploadInput
+from app.modules.work.schema import Assistant, ChatInput, ChunkInput, CreateSchedule, EditSchedule, JobAction, QueueState, ReviewAction, ScheduleAction, UploadAction, UploadInput
 
 router = APIRouter(prefix="/api/v1/work", tags=["Work"], dependencies=[Depends(authenticate)])
 
@@ -45,7 +46,21 @@ async def progress(request: Request):
 
 @router.post("/chat", status_code=201)
 def start_chat(request: Request, body: ChatInput):
-    return request.app.state.work.start_chat(body)
+    gateway = request.app.state.gateway
+    cleaned = body.model_copy(update={"message": gateway.redact(body.message)})
+    return request.app.state.work.start_chat(cleaned, choose_model=lambda: gateway.catalog.choose(body.model_id))
+
+
+@router.get("/chat/history")
+def chat_history(request: Request, thread_id: UUID | None = None,
+                 search: Annotated[str, Query(max_length=200)] = "",
+                 offset: Annotated[int, Query(ge=0)] = 0, assistant: Assistant | None = None):
+    return request.app.state.work.chat_history(str(thread_id) if thread_id else None, search, offset, assistant=assistant)
+
+
+@router.post("/chat/history/{thread_id}/delete")
+def delete_chat(request: Request, thread_id: UUID, assistant: Assistant):
+    return request.app.state.work.delete_chat(str(thread_id), assistant)
 
 
 @router.post("/jobs/{job_id}/actions")

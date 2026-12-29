@@ -17,7 +17,7 @@ from app.core.database import make_engine
 from app.main import create_app
 from app.modules.work.model import jobs
 from app.modules.work.runner import WorkRunner
-from app.modules.work.schema import CHUNK_SIZE
+from app.modules.work.schema import CHUNK_SIZE, ChatInput
 from app.modules.work.service import stamp
 
 WORK = "/api/v1/work"
@@ -55,6 +55,50 @@ def execute(work, job):
 
 def find_job(client, job_id):
     return next(job for job in client.get(WORK).json()["jobs"] if job["id"] == job_id)
+
+
+def test_assistant_history_separates_existing_mixed_thread(workspace):
+    thread = str(uuid4())
+    with TestClient(create_app(*workspace)) as client:
+        auth(client)
+        started = {}
+        for assistant in ("personal", "task"):
+            started[assistant] = post(client, "/chat", {"operation_id": str(uuid4()), "thread_id": thread,
+                                  "message": f"Shared {assistant} message", "assistant": assistant}, 201)
+        for assistant in ("personal", "task"):
+            response = client.get(WORK + "/chat/history", params={"thread_id": thread, "assistant": assistant, "search": "shared"})
+            assert response.status_code == 200
+            assert [job["payload"]["message"] for job in response.json()["items"]] == [f"Shared {assistant} message"]
+        endpoint = WORK + f"/chat/history/{thread}/delete?assistant=task"
+        assert client.post(endpoint).status_code == 409
+        task = started["task"]
+        post(client, f"/jobs/{task['id']}/actions", {"action": "stop", "version": task["run"]})
+        assert client.post(endpoint).json() == {"deleted": 1}
+        assert client.post(endpoint).json() == {"deleted": 0}
+        assert client.get(WORK + "/chat/history", params={"assistant": "task"}).json()["items"] == []
+        assert len(client.get(WORK + "/chat/history", params={"assistant": "personal"}).json()["items"]) == 1
+
+
+def test_chat_history_searches_outputs_beyond_live_feed_after_restart(workspace):
+    thread = uuid4()
+    with TestClient(create_app(*workspace)) as client:
+        work = client.app.state.work
+        for index in range(105):
+            work.start_chat(ChatInput(thread_id=thread if index == 0 else uuid4(), operation_id=uuid4(),
+                                      message="Original message" if index == 0 else "Later chat"))
+            job = work.claim(())
+            work.advance(job, state="finished", output="Archived invoice 25%" if index == 0 else "Later reply")
+        assert not any(job["payload"]["thread_id"] == str(thread) for job in work.snapshot()["jobs"])
+
+    with TestClient(create_app(*workspace)) as client:
+        url = WORK + "/chat/history"
+        assert client.get(url).status_code == 401
+        auth(client)
+        assert client.get(url).json()["has_more"]
+        assert len(client.get(url, params={"offset": 90}).json()["items"]) == 15
+        found = client.get(url, params={"search": "INVOICE 25%"}).json()["items"]
+        assert [job["payload"]["thread_id"] for job in found] == [str(thread)]
+        assert client.get(url, params={"thread_id": str(thread)}).json()["items"][0]["output"] == "Archived invoice 25%"
 
 
 def test_swagger_background_work_samples(workspace):

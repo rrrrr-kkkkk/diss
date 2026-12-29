@@ -18,6 +18,8 @@ from app.modules.calendar.controller import router as calendar_router
 from app.modules.calendar.service import CalendarService
 from app.modules.files.controller import router as files_router
 from app.modules.files.service import FolderService
+from app.modules.llm.controller import router as llm_router
+from app.modules.llm.gateway import Gateway
 from app.modules.connection.controller import router as connection_router
 from app.modules.records.controller import router as records_router
 from app.modules.records.repository import RecordError, RecordRepository
@@ -29,7 +31,7 @@ from app.modules.work.runner import WorkRunner
 from app.modules.work.service import WorkService
 
 
-def create_app(env=None, settings_path=None, cli=None):
+def create_app(env=None, settings_path=None, cli=None, model_transport=None):
     env = environment() if env is None else env
     settings_path = settings_path or resolve_path(env.get("SETTINGS_FILE") or "data/settings.json")
 
@@ -40,7 +42,6 @@ def create_app(env=None, settings_path=None, cli=None):
         app.state.settings = SettingsService(settings_path, env, cli)
         active = app.state.settings.active
         app.state.profile = local_profile(env)
-        app.state.llm_key_configured = bool(env.get("OPENAI_API_KEY") or env.get("ANTHROPIC_API_KEY"))
         engine = make_engine(env, active["data_folder"])
         try:
             initialize_database(engine)
@@ -51,9 +52,12 @@ def create_app(env=None, settings_path=None, cli=None):
             app.state.observer = Observability(log_file, active["log_level"])
             try:
                 app.state.work = WorkService(engine, app.state.observer, lambda: app.state.settings.active["max_parallel_jobs"])
+                app.state.gateway = Gateway(env, app.state.work, app.state.records, app.state.calendar,
+                                            app.state.settings, app.state.profile, transport=model_transport)
+                app.state.llm_key_configured = any(provider["configured"] for provider in app.state.gateway.providers.catalog())
                 await asyncio.to_thread(app.state.work.recover_interrupted)
                 closing = asyncio.Event()
-                worker = asyncio.create_task(WorkRunner(app.state.work).run(closing))
+                worker = asyncio.create_task(WorkRunner(app.state.work, app.state.gateway).run(closing))
                 try:
                     yield
                 finally:
@@ -93,6 +97,7 @@ def create_app(env=None, settings_path=None, cli=None):
     app.include_router(calendar_router)
     app.include_router(files_router)
     app.include_router(work_router)
+    app.include_router(llm_router)
     app.include_router(connection_router)
     app.include_router(settings_router)
 

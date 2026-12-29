@@ -130,6 +130,10 @@ test('reviews reminders and daily briefings globally with durable pending and sn
   await reminder.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(reminder).toHaveCount(0)
   await expect(page.getByRole('button', { name: '1 pending', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click()
+  const completedRow = page.getByRole('row').filter({ hasText: 'Send client invoice' })
+  await expect(completedRow).toContainText('Reminder marked done')
+  await expect(completedRow.getByText(/^Due /)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Chat', exact: true }).click()
   await schedule('briefing', 'Morning workspace summary')

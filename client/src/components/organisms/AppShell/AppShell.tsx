@@ -18,9 +18,9 @@ const groups = [
   [['Chat', 'message-square', '/chat']],
   [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open']],
-  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot']],
+  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
   [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain']],
-  [['Usage & cost', 'coins'], ['Models', 'cpu'], ['Settings', 'settings', '/settings']],
+  [['Usage & cost', 'coins', '/usage'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
 ]
 
 const settingKeywords: Record<string, string> = {
@@ -85,7 +85,9 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
   const tokenRejected = health.error && 'kind' in health.error && health.error.kind === 'token'
   const missingKey = health.data && !health.data.llm_key_configured
   const page = groups.flat().find(([, , path]) => path === location.pathname)?.[0] ?? 'Chat'
-  const cost = health.data ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(health.data.today_cost_usd) : null
+  const cost = health.data ? new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', maximumFractionDigits: 12,
+  }).format(health.data.today_cost_usd) : null
 
   return <ToastHost><WorkFeedProvider connection={connection}><div className={styles.shell}>
     <a className={styles.skip} href="#main-content">Skip to content</a>
@@ -111,7 +113,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
           <span className={`${styles.status} ${health.isError ? (tokenRejected ? styles.warning : styles.error) : health.data ? styles.success : ''}`}>
             {health.isError ? tokenRejected ? 'Token rejected' : 'Backend not reachable' : !health.data ? 'Connecting…' : `Connected · ${host}`}
           </span>
-          {cost && <span>{cost} today</span>}
+          {cost && <NavLink className={styles.cost} to="/usage" title="Open usage and cost details">{cost} today</NavLink>}
         </div>
       </header>
       <div className={styles.banners}>

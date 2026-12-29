@@ -19,6 +19,6 @@ def health(request: Request):
         "status": "connected",
         "profile": state.profile,
         "llm_key_configured": state.llm_key_configured,
-        "today_cost_usd": 0,
+        "today_cost_usd": float(state.gateway.usage(limit=0)["today_usd"]),
         "dry_run": state.settings.active["dry_run_default"],
     }

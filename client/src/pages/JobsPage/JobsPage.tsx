@@ -96,8 +96,10 @@ export function JobsPage({ connection }: { connection: Connection }) {
             </th>
             <td>{priority[job.priority] ?? 'Normal'}</td>
             <td><JobBadge job={job} />{job.state === 'retrying' && <small>After {localDate(job.available_at)}</small>}
-              {job.payload.scheduled_at && <small>Due {localDate(job.payload.scheduled_at, job.payload.timezone)}</small>}
-              {job.payload.late && job.state === 'finished' && <small>Ran late</small>}</td>
+              {job.payload.review_status === 'done' ? <small>Reminder marked done</small>
+                : job.payload.review_status === 'cancelled' ? <small>Reminder review cancelled</small>
+                : job.state === 'finished' && job.payload.review_status === 'pending' ? <small>Awaiting your review</small>
+                : isActive(job) && job.payload.scheduled_at && <small>Due {localDate(job.payload.scheduled_at, job.payload.timezone)}</small>}</td>
             <td>{job.progress ? <div className={styles.jobProgress}><progress max={100} value={job.progress} aria-label={'Progress for ' + job.title} /><small>{job.progress}%</small></div> : '—'}</td>
             <td>{job.attempts} of {workspace?.max_attempts ?? 3}</td>
             <td><div className={styles.actions}>

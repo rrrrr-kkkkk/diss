@@ -8,3 +8,6 @@ tzdata==2025.2
 pytest==8.4.1
 httpx==0.28.1
 PyJWT==2.12.1
+langchain-core==0.3.79
+langgraph==0.6.11
+langsmith==0.18.3

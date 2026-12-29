@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, message } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 import { useToast } from '../../components/organisms/ToastHost/ToastHost'
@@ -64,7 +65,12 @@ export function CalendarPage({ connection }: { connection: Connection }) {
   const [zoneChoice, setZone] = useState('')
   const zone = zoneChoice || (typeof configuredZone === 'string' ? configuredZone : 'Asia/Kolkata')
   const today = zonedDay(new Date(), zone)
-  const [dateChoice, setDate] = useState('')
+  const [calendarSearch] = useSearchParams()
+  const [dateChoice, setDate] = useState(() => {
+    const value = calendarSearch.get('date') ?? ''
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) > 1 && Number(value.slice(0, 4)) < 9999
+      && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value) ? value : ''
+  })
   const date = dateChoice || today
   const schedule = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<CalendarView>('Week')
@@ -141,7 +147,9 @@ export function CalendarPage({ connection }: { connection: Connection }) {
             <div className={view === 'Day' ? styles.dayGrid : view === 'Month' ? styles.monthGrid : styles.weekGrid}>
               {view !== "Month" && <div className={styles.hours} aria-hidden="true"><span>Time</span><div>{hours.map((hour) => <span key={hour}>{hour}</span>)}</div></div>}
               {days.map((day) => <section className={styles.day} key={day} data-adjacent={view === 'Month' && day.slice(0, 7) !== date.slice(0, 7)}>
-                <button className={styles.dateCell} data-date={day} onKeyDown={(event) => moveDay(event, day)} aria-label={'New event on ' + dateLabel(day, fullDate)} aria-current={day === today ? 'date' : undefined} onClick={() => create(day)}>
+                <button className={styles.dateCell} data-date={day} onKeyDown={(event) => moveDay(event, day)}
+                  aria-description={'New event on ' + dateLabel(day, fullDate)}
+                  aria-current={day === today ? 'date' : undefined} onClick={() => create(day)}>
                   {view !== 'Month' && <span>{dateLabel(day, { weekday: 'short' })}</span>}<strong>{Number(day.slice(-2))}</strong>
                 </button>
                 <div className={styles.dayEvents} data-timed={view !== "Month"}>

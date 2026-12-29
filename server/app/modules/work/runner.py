@@ -7,6 +7,7 @@ from hashlib import sha256
 from sqlalchemy import func, select
 
 from app.modules.calendar.service import CalendarService, zone
+from app.modules.llm.gateway import Exhausted
 from app.modules.records.model import records
 from app.modules.records.repository import RecordRepository
 from app.modules.work.model import chunks, uploads
@@ -36,8 +37,9 @@ def local_reply(message):
 
 
 class WorkRunner:
-    def __init__(self, service):
+    def __init__(self, service, gateway=None):
         self.service = service
+        self.gateway = gateway
         self.running = {}
 
     async def run(self, closing):
@@ -71,6 +73,8 @@ class WorkRunner:
                 await asyncio.to_thread(self.service.advance, job, state="finished", progress=100, output=result, error=None)
         except InvalidImport as error:
             await asyncio.to_thread(self.service.fail, job, str(error), False)
+        except Exhausted as error:
+            await asyncio.to_thread(self.service.fail, job, str(error), False)
         except Exception:
             try:
                 await asyncio.to_thread(self.service.fail, job, "Local work failed. Check local storage and try again.", True)
@@ -78,13 +82,32 @@ class WorkRunner:
                 self.service.observer.record_job(job["id"], "update_error", "running", job["attempts"], job["run"])
 
     async def chat(self, job, closing):
-        response = local_reply(job["payload"]["message"])
+        if job["payload"].get("model_id"):
+            generation = asyncio.create_task(self.gateway.generate(job))
+            try:
+                while not generation.done():
+                    await asyncio.wait({generation}, timeout=0.20)
+                    if closing.is_set() or not await asyncio.to_thread(self.gateway.run_active, job):
+                        return
+                reply = await generation
+            finally:
+                if not generation.done():
+                    generation.cancel()
+                await asyncio.gather(generation, return_exceptions=True)
+            if not reply:
+                return
+            response = reply["answer"] + ("\n\n" + reply["clarification"] if reply.get("clarification") else "")
+            step = max(48, len(response) // 24)
+            interval = 0.10
+        else:
+            response = local_reply(job["payload"]["message"])
+            step, interval = 24, 0.18
         position = len(job["output"])
         while not closing.is_set() and position < len(response):
-            await asyncio.sleep(0.18)
+            await asyncio.sleep(interval)
             if closing.is_set():
                 return
-            position = min(position + 24, len(response))
+            position = min(position + step, len(response))
             done = position == len(response)
             if not await asyncio.to_thread(self.service.advance, job, output=response[:position],
                                            progress=position * 100 // len(response),

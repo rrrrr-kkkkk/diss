@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import delete, func, insert, or_, select, update
+from sqlalchemy import String, cast, delete, func, insert, or_, select, update
 
 from app.modules.calendar.service import instant, zone
 from app.modules.records.repository import RecordError
@@ -16,6 +16,7 @@ MAX_ATTEMPTS = 3
 WAITING = ("waiting", "retrying")
 REVIEW_KINDS = ("reminder", "briefing")
 SNOOZE = timedelta(minutes=10)
+chat_assistant = func.coalesce(jobs.c.payload["assistant"].as_string(), "general")
 
 
 def stamp(value=None):
@@ -61,6 +62,43 @@ class WorkService:
     def log(self, job, transition):
         self.observer.record_job(job["id"], transition, job["state"], job["attempts"], job["run"])
 
+    def chat_history(self, thread_id=None, search="", offset=0, limit=30, assistant=None):
+        thread = jobs.c.payload["thread_id"].as_string()
+        conditions = (jobs.c.kind == "chat", jobs.c.deleted_at.is_(None), thread.is_not(None))
+        if assistant is not None:
+            conditions += (chat_assistant == assistant,)
+        if search.strip():
+            conditions += (or_(
+                cast(jobs.c.payload["message"].as_string(), String).icontains(search.strip(), autoescape=True),
+                jobs.c.output.icontains(search.strip(), autoescape=True),
+            ),)
+        if thread_id:
+            query = select(jobs).where(*conditions, thread == thread_id)
+        else:
+            matching = select(jobs.c.id, func.row_number().over(
+                partition_by=thread, order_by=(jobs.c.created_at.desc(), jobs.c.id.desc()),
+            ).label("position")).where(*conditions)
+            matches = matching.subquery()
+            query = select(jobs).join(matches, matches.c.id == jobs.c.id).where(matches.c.position == 1)
+        with self.engine.connect() as connection:
+            rows = connection.execute(query.order_by(jobs.c.created_at.desc(), jobs.c.id.desc())
+                                      .offset(offset).limit(limit + 1)).mappings().all()
+        return {"items": [record_view(row) for row in rows[:limit]], "has_more": len(rows) > limit}
+
+    def delete_chat(self, thread_id, assistant):
+        with self.write() as connection:
+            condition = (jobs.c.kind == "chat", jobs.c.deleted_at.is_(None),
+                         jobs.c.payload["thread_id"].as_string() == thread_id, chat_assistant == assistant)
+            rows = connection.execute(select(jobs).where(*condition)).mappings().all()
+            if any(row["state"] in (*WAITING, "running") for row in rows):
+                raise RecordError(409, "Stop the active reply before deleting this chat.")
+            if rows:
+                connection.execute(update(jobs).where(*condition).values(deleted_at=stamp()))
+                self.changed(connection)
+        for row in rows:
+            self.log(row, "delete")
+        return {"deleted": len(rows)}
+
     def snapshot(self, after=None):
         with self.engine.connect() as connection:
             connection.exec_driver_sql("BEGIN")
@@ -105,20 +143,25 @@ class WorkService:
         connection.execute(insert(jobs).values(**row))
         return row
 
-    def start_chat(self, request):
+    def start_chat(self, request, choose_model=lambda: None):
         row_id = str(request.operation_id)
-        payload = {"thread_id": str(request.thread_id), "message": request.message}
+        payload = {"thread_id": str(request.thread_id), "message": request.message, "assistant": request.assistant,
+                   "requested_model": str(request.model_id) if request.model_id else None}
         with self.write() as connection:
             existing = connection.execute(select(jobs).where(jobs.c.id == row_id)).mappings().first()
             if existing:
-                if existing["kind"] != "chat" or existing["payload"] != payload:
+                previous = {"assistant": "general", "requested_model": None, **existing["payload"]}
+                if existing["kind"] != "chat" or any(previous.get(key) != value for key, value in payload.items()):
                     raise RecordError(409, "This operation ID already belongs to a different request.")
                 return dict(existing)
             active = connection.scalar(select(func.count()).select_from(jobs).where(jobs.c.kind == "chat",
-                jobs.c.state.in_((*WAITING, "running")), jobs.c.payload["thread_id"].as_string() == payload["thread_id"]))
+                jobs.c.state.in_((*WAITING, "running")), jobs.c.payload["thread_id"].as_string() == payload["thread_id"],
+                chat_assistant == request.assistant))
             if active:
                 raise RecordError(409, "Wait for the current reply or stop it first.")
-            job = self.insert_job(connection, "chat", request.message[:100], payload, 3, row_id)
+            selected_model = choose_model()
+            job = self.insert_job(connection, "chat", request.message[:100],
+                                  {**payload, "model_id": selected_model}, 3, row_id)
             self.changed(connection)
         self.log(job, "queued")
         return job
@@ -156,7 +199,8 @@ class WorkService:
                 if job["kind"] == "chat":
                     active = connection.scalar(select(func.count()).select_from(jobs).where(
                         jobs.c.id != job["id"], jobs.c.kind == "chat", jobs.c.state.in_((*WAITING, "running")),
-                        jobs.c.payload["thread_id"].as_string() == job["payload"]["thread_id"]))
+                        jobs.c.payload["thread_id"].as_string() == job["payload"]["thread_id"],
+                        chat_assistant == job["payload"].get("assistant", "general")))
                     if active:
                         raise RecordError(409, "Stop the current reply before resuming this one.")
                 if job["kind"] == "import":
@@ -165,6 +209,8 @@ class WorkService:
                         raise RecordError(409, "The upload was cancelled. Select the file again.")
                     self.save(connection, uploads, upload, state="importing")
                 reset = {"progress": 0, "output": ""} if action == "retry" else {}
+                if action == "retry" and job["kind"] == "chat" and job["payload"].get("model_id"):
+                    reset["payload"] = {**job["payload"], "generation": job["payload"].get("generation", 0) + 1}
                 job = self.save(connection, jobs, job, state="waiting", attempts=0, available_at=stamp(),
                                 updated_at=stamp(), error=None, **reset)
             self.changed(connection)
