@@ -50,6 +50,17 @@ def compatible_url(value):
     return ""
 
 
+def connection_failure(error):
+    cause = error
+    while cause is not None:
+        if isinstance(cause, ssl.SSLCertVerificationError):
+            return ProviderFailure("network", "TLS certificate verification failed. Use the approved certificate settings from the terminal where the SDK sample works.")
+        if isinstance(cause, FileNotFoundError):
+            return ProviderFailure("network", "A configured certificate file could not be opened. Check its path in the backend terminal.")
+        cause = cause.__cause__
+    return ProviderFailure("network")
+
+
 class ProviderClient:
     def __init__(self, env, transport=None):
         self.env = env
@@ -74,7 +85,12 @@ class ProviderClient:
         return context
 
     def use_environment(self, provider):
-        return provider == "compatible" and (self.env.get("LUMI_COMPATIBLE_TRUST_ENV") or "").strip().lower() == "true"
+        if provider != "compatible":
+            return False
+        override = (self.env.get("LUMI_COMPATIBLE_TRUST_ENV") or "").strip().lower()
+        if override:
+            return override == "true"
+        return urlsplit(self.details(provider)[1]).scheme == "https"
 
     def target(self, provider, suffix):
         _, url, key, configured = self.details(provider)
@@ -97,8 +113,8 @@ class ProviderClient:
                 response = client.get(url, headers=headers)
         except httpx.TimeoutException:
             raise ProviderFailure("timeout") from None
-        except (httpx.RequestError, OSError, ValueError):
-            raise ProviderFailure("network") from None
+        except (httpx.RequestError, OSError, ValueError) as error:
+            raise connection_failure(error) from None
         return self.decode(response, provider)
 
     @staticmethod
@@ -114,6 +130,12 @@ class ProviderClient:
                     402: "Anthropic reported a billing issue (402). Check API billing and credits in Claude Console.",
                     403: "Anthropic denied access (403). Check that the key's Claude Console workspace can use this model.",
                     404: "Anthropic could not find this model (404). Check its exact API model ID in Claude Console.",
+                }.get(status)
+            elif provider == "compatible":
+                detail = {
+                    401: "Compatible endpoint rejected the key (401). Check LUMI_COMPATIBLE_API_KEY in the project's .env.",
+                    403: "Compatible endpoint denied access (403). Check the key's permissions for this model.",
+                    404: "Compatible endpoint returned 404. Check the Base URL and exact model ID.",
                 }.get(status)
             raise ProviderFailure(reason, detail)
         try:
@@ -159,8 +181,8 @@ class ProviderClient:
                 response = await client.post(url, headers=headers, json=body)
         except httpx.TimeoutException:
             raise ProviderFailure("timeout") from None
-        except (httpx.RequestError, OSError, ValueError):
-            raise ProviderFailure("network") from None
+        except (httpx.RequestError, OSError, ValueError) as error:
+            raise connection_failure(error) from None
         data = self.decode(response, provider)
         try:
             if provider == "anthropic":
@@ -199,8 +221,8 @@ class ProviderClient:
         except APIStatusError as error:
             self.decode(error.response, "compatible")
             raise ProviderFailure("provider_error") from None
-        except (APIConnectionError, OSError, ValueError):
-            raise ProviderFailure("network") from None
+        except (APIConnectionError, OSError, ValueError) as error:
+            raise connection_failure(error) from None
         try:
             text = result.choices[0].message.content
             if not isinstance(text, str):
