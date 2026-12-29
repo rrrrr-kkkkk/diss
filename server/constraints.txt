@@ -43,3 +43,4 @@ xxhash==4.1.0
 zstandard==0.26.0
 jiter==0.21.0
 tqdm==4.70.2
+et-xmlfile==2.0.0

@@ -43,7 +43,8 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
   const { requestTimeout } = (api.getState() as { global: { requestTimeout: number } }).global
   const payload = values ? { values } : body
   const deadline = AbortSignal.timeout(
-    path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000 : requestTimeout * 1000,
+    path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000
+      : (requestTimeout + (path === '/api/v1/knowledge/ask' ? 3 : 0)) * 1000,
   )
   try {
     const response = await fetch(valid.data.origin + path, {

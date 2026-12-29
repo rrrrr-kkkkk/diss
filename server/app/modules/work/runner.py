@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.modules.calendar.service import CalendarService, zone
 from app.modules.llm.gateway import Exhausted
 from app.modules.records.model import records
-from app.modules.records.repository import RecordRepository
+from app.modules.records.repository import RecordError, RecordRepository
 from app.modules.work.model import chunks, uploads
 
 
@@ -37,9 +37,10 @@ def local_reply(message):
 
 
 class WorkRunner:
-    def __init__(self, service, gateway=None):
+    def __init__(self, service, gateway=None, knowledge=None):
         self.service = service
         self.gateway = gateway
+        self.knowledge = knowledge
         self.running = {}
 
     async def run(self, closing):
@@ -66,12 +67,14 @@ class WorkRunner:
                 await self.chat(job, closing)
             elif job["kind"] == "import":
                 await self.import_file(job, closing)
+            elif job["kind"] == "knowledge" and self.knowledge is not None:
+                await asyncio.to_thread(self.knowledge.index, job, closing)
             elif not closing.is_set():
                 result = job["title"] if job["kind"] == "reminder" else await asyncio.to_thread(self.briefing, job)
                 if job["payload"].get("late"):
                     result += "\nRan after its scheduled time."
                 await asyncio.to_thread(self.service.advance, job, state="finished", progress=100, output=result, error=None)
-        except InvalidImport as error:
+        except (InvalidImport, RecordError) as error:
             await asyncio.to_thread(self.service.fail, job, str(error), False)
         except Exhausted as error:
             await asyncio.to_thread(self.service.fail, job, str(error), False)

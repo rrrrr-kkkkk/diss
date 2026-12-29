@@ -1,0 +1,35 @@
+.field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  select, textarea { width: 100%; }
+}
+.columns {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.columns h2 { font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.list { padding: 0; margin: 0; list-style: none; }
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  border-top: 1px solid var(--border);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.answer, .source {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  overflow-wrap: anywhere;
+}
+.answer { white-space: pre-wrap; }
+.source summary { cursor: pointer; }
+.source blockquote { margin: 10px 0 0; }
+@media (max-width: 850px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}

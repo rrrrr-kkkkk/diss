@@ -166,6 +166,15 @@ class WorkService:
         self.log(job, "queued")
         return job
 
+    @staticmethod
+    def ensure_index_available(connection, folder_id):
+        active = connection.scalar(select(jobs.c.id).where(
+            jobs.c.kind == "knowledge", jobs.c.state.in_((*WAITING, "running")),
+            jobs.c.payload["folder_id"].as_string() == folder_id,
+        ).limit(1))
+        if active:
+            raise RecordError(409, "An indexing job is already active for this folder.")
+
     def action(self, job_id, request):
         if request.action in {"delete", "restore"}:
             return self.job_visibility(job_id, request)
@@ -208,6 +217,8 @@ class WorkService:
                     if upload["state"] == "cancelled":
                         raise RecordError(409, "The upload was cancelled. Select the file again.")
                     self.save(connection, uploads, upload, state="importing")
+                if job["kind"] == "knowledge":
+                    self.ensure_index_available(connection, job["payload"]["folder_id"])
                 reset = {"progress": 0, "output": ""} if action == "retry" else {}
                 if action == "retry" and job["kind"] == "chat" and job["payload"].get("model_id"):
                     reset["payload"] = {**job["payload"], "generation": job["payload"].get("generation", 0) + 1}

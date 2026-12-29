@@ -178,7 +178,7 @@ def test_migrate_m1_database_and_downgrade_disposable_copy(tmp_path, monkeypatch
         command.upgrade(config, "head")
         command.check(config)
         with engine.connect() as connection:
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006_models_and_assistants"
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0007_knowledge"
         assert {"records", "record_versions", "record_receipts", "record_search"} <= set(inspect(engine).get_table_names())
         command.downgrade(config, "0001_m1")
         assert inspect(engine).get_table_names() == ["alembic_version"]

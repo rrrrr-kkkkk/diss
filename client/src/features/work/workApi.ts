@@ -3,12 +3,13 @@ import { api } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 
 export const jobSchema = z.object({
-  id: z.string(), title: z.string(), kind: z.enum(['chat', 'reminder', 'briefing', 'import']),
+  id: z.string(), title: z.string(), kind: z.enum(['chat', 'reminder', 'briefing', 'import', 'knowledge']),
   state: z.enum(['waiting', 'running', 'retrying', 'stopped', 'cancelled', 'finished', 'failed', 'missed']),
   priority: z.number(), attempts: z.number(), available_at: z.string(), created_at: z.string(), updated_at: z.string(),
   progress: z.number(), error: z.string().nullable(), output: z.string(), run: z.number(),
   deleted_at: z.string().nullable().optional(),
   payload: z.object({
+    folder_id: z.string().optional(),
     thread_id: z.string().optional(), message: z.string().optional(), upload_id: z.string().optional(),
     schedule_id: z.string().optional(), scheduled_at: z.string().optional(), late: z.boolean().optional(),
     timezone: z.string().optional(),

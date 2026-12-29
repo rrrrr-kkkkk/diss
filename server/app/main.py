@@ -18,6 +18,8 @@ from app.modules.calendar.controller import router as calendar_router
 from app.modules.calendar.service import CalendarService
 from app.modules.files.controller import router as files_router
 from app.modules.files.service import FolderService
+from app.modules.knowledge.controller import router as knowledge_router
+from app.modules.knowledge.service import KnowledgeService
 from app.modules.llm.controller import router as llm_router
 from app.modules.llm.gateway import Gateway
 from app.modules.connection.controller import router as connection_router
@@ -52,12 +54,13 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
             app.state.observer = Observability(log_file, active["log_level"])
             try:
                 app.state.work = WorkService(engine, app.state.observer, lambda: app.state.settings.active["max_parallel_jobs"])
+                app.state.knowledge = KnowledgeService(app.state.work)
                 app.state.gateway = Gateway(env, app.state.work, app.state.records, app.state.calendar,
                                             app.state.settings, app.state.profile, transport=model_transport)
                 app.state.llm_key_configured = any(provider["configured"] for provider in app.state.gateway.providers.catalog())
                 await asyncio.to_thread(app.state.work.recover_interrupted)
                 closing = asyncio.Event()
-                worker = asyncio.create_task(WorkRunner(app.state.work, app.state.gateway).run(closing))
+                worker = asyncio.create_task(WorkRunner(app.state.work, app.state.gateway, app.state.knowledge).run(closing))
                 try:
                     yield
                 finally:
@@ -96,6 +99,7 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
     app.include_router(records_router, prefix="/api/v1")
     app.include_router(calendar_router)
     app.include_router(files_router)
+    app.include_router(knowledge_router)
     app.include_router(work_router)
     app.include_router(llm_router)
     app.include_router(connection_router)

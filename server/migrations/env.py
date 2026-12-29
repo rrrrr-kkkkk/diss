@@ -1,6 +1,7 @@
 from alembic import context
 
 from app.core.database import database_url, make_engine
+from app.modules.knowledge import model as knowledge_model  # noqa: F401
 from app.modules.llm.model import metadata
 
 

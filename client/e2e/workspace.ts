@@ -46,6 +46,16 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
           response.end(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: { prompt_tokens: 0, completion_tokens: 0 } }))
           return
         }
+        if (body.messages[0]?.content.includes('using only the supplied evidence')) {
+          response.end(JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({
+              answer: 'The drafts list two launch deadlines, 18 May [1] and 19 May [2].',
+              sufficient_evidence: true,
+            }) } }],
+            usage: { prompt_tokens: 100, completion_tokens: 20 },
+          }))
+          return
+        }
         response.end(JSON.stringify({
           choices: [{ message: { content: JSON.stringify({
             answer: '**Invoice follow-up**\n\n[External example](https://example.com)\n\n<script>unsafe()</script>',

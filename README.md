@@ -68,4 +68,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0006_models_and_assistants`.
+Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0007_knowledge`.
+
+## Documents
+
+Allow a local folder in **Files**, then select it in **Documents** and choose **Index folder**. Watch progress in Documents or Jobs. Ask questions with source passages, compare conflicting evidence, and run the built-in retrieval benchmark from **Contradictions & quality**. See the [M6 plan and verification notes](docs/M6.md).
