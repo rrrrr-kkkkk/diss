@@ -23,19 +23,22 @@ try {
     }
 
     $virtualPython = Join-Path $projectRoot '.venv/Scripts/python.exe'
+    $checkPython = 'import sys; sys.exit(sys.version_info[:2] not in {(3, 12), (3, 13)})'
     if (!(Test-Path -LiteralPath $virtualPython -PathType Leaf)) {
         $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
         if ($pythonLauncher) {
-            Invoke-LumiSetupCommand $pythonLauncher.Source @('-3.13', '-m', 'venv', '.venv')
+            & $pythonLauncher.Source -3.13 -c 'pass' 2>$null
+            $pythonVersion = if ($LASTEXITCODE -eq 0) { '-3.13' } else { '-3.12' }
+            Invoke-LumiSetupCommand $pythonLauncher.Source @($pythonVersion, '-m', 'venv', '.venv')
         } else {
             $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
-            if (!$pythonCommand) { throw 'Install Python 3.13, then open a new terminal.' }
-            Invoke-LumiSetupCommand $pythonCommand.Source @('-c', 'import sys; sys.exit(sys.version_info[:2] != (3, 13))')
+            if (!$pythonCommand) { throw 'Install Python 3.12 or 3.13, then open a new terminal.' }
+            Invoke-LumiSetupCommand $pythonCommand.Source @('-c', $checkPython)
             Invoke-LumiSetupCommand $pythonCommand.Source @('-m', 'venv', '.venv')
         }
     }
 
-    Invoke-LumiSetupCommand $virtualPython @('-c', 'import sys; sys.exit(sys.version_info[:2] != (3, 13))')
+    Invoke-LumiSetupCommand $virtualPython @('-c', $checkPython)
     Invoke-LumiSetupCommand $virtualPython @('-m', 'pip', 'install', '-r', 'server/requirements.txt', '-c', 'server/constraints.txt')
     Invoke-LumiSetupCommand $virtualPython @('-m', 'pip', 'check')
 

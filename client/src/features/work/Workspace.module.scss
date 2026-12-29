@@ -90,12 +90,18 @@
 .footer { display: flex; justify-content: flex-end; gap: 6px; border-top: 1px solid var(--border); padding-top: 9px; }
 .chat { flex: 1; display: grid; grid-template-columns: minmax(135px, 19%) minmax(0, 1fr); gap: 12px; padding: 12px 16px; min-height: 360px; }
 .chatHistory { min-height: 0; display: flex; flex-direction: column; padding: 8px; gap: 7px; }
+.chatHistory input { width: 100%; min-width: 0; }
 .threads { display: grid; align-content: start; max-height: min(64vh, 620px); overflow: auto; }
 .chat button.thread { display: grid; text-align: left; gap: 2px; border-color: transparent; padding: 6px; }
 .thread strong { overflow-wrap: anywhere; font-size: 12px; }
 .thread small { color: var(--text-2); font-size: 10px; }
 .chat button.thread[aria-current='true'] { background: var(--primary-soft); }
 .conversation { min-width: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; }
+.chatControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
+.chatControls > [role='alert'], .chatControls > [role='status'] { flex-basis: 100%; }
+.chatControls a { font-size: 12px; color: var(--primary-text); }
+.assistantOptions { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.chat .assistantOptions button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary-text); font-weight: 650; }
 .messages { grid-row: 2; overflow: auto; min-height: 220px; max-height: min(65vh, 700px); padding: 4px; }
 .chatEmpty { min-height: 160px; display: grid; justify-items: center; align-content: center; gap: 5px; text-align: center; }
 .chatEmpty h1 { font-size: 19px; }
@@ -116,9 +122,10 @@
   .dashboard, .chat { grid-template-columns: minmax(0, 1fr); }
   .chat { grid-template-rows: auto 1fr; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chatHistory { display: flex; flex-direction: row; align-items: center; }
+  .chatHistory { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .chatHistory input { flex: 1 1 140px; }
   .chatHistory > button { flex: none; }
-  .threads { display: flex; overflow: auto; max-height: 68px; }
+  .threads { display: flex; flex-basis: 100%; overflow: auto; max-height: 68px; }
   .threads button { width: 112px; flex: none; }
 }
 @media (max-width: 420px) { .formGrid { grid-template-columns: minmax(0, 1fr); } }

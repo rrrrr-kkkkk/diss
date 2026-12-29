@@ -1,0 +1,10 @@
+{
+  "operation_id": "f031a0ff-cb7d-4ac7-972b-67c0f61fa5b3",
+  "provider": "compatible",
+  "model": "local-model",
+  "label": "Local model",
+  "input_price": "0",
+  "output_price": "0",
+  "strength": 1,
+  "enabled": true
+}

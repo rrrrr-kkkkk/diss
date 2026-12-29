@@ -8,6 +8,7 @@ CHUNK_SIZE = 256 * 1024
 UPLOAD_LIMIT = 8 * 1024 * 1024
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Priority = Literal["low", "normal", "high"]
+Assistant = Literal["general", "personal", "calendar", "task"]
 
 
 class Input(BaseModel):
@@ -18,6 +19,8 @@ class ChatInput(Input):
     operation_id: UUID
     thread_id: UUID
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    assistant: Assistant = "general"
+    model_id: UUID | None = None
 
 
 class JobAction(Input):

@@ -9,6 +9,8 @@ import { AuthLayout } from './components/templates/AuthLayout/AuthLayout'
 import { Button } from './components/atoms/Button/Button'
 import { Banner } from './components/molecules/Banner/Banner'
 import styles from './App.module.scss'
+const ModelsPage = lazy(() => import('./pages/ModelsPage/ModelsPage').then(({ ModelsPage }) => ({ default: ModelsPage })))
+const UsagePage = lazy(() => import('./pages/UsagePage/UsagePage').then(({ UsagePage }) => ({ default: UsagePage })))
 const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').then(({ AppShell }) => ({ default: AppShell })))
 const HomePage = lazy(() => import('./pages/HomePage/HomePage').then(({ HomePage }) => ({ default: HomePage })))
 const RecordsPage = lazy(() => import('./pages/RecordsPage/RecordsPage').then(({ RecordsPage }) => ({ default: RecordsPage })))
@@ -92,6 +94,9 @@ export function App() {
   return <Suspense fallback={<main role="status">Loading workspace…</main>}><Routes>
     <Route element={<AppShell connection={connection} onForget={forget} />}>
       <Route path="/chat" element={<HomePage connection={connection} />} />
+      <Route path="/assistants" element={<HomePage connection={connection} />} />
+      <Route path="/models" element={<ModelsPage connection={connection} />} />
+      <Route path="/usage" element={<UsagePage connection={connection} />} />
       <Route path="/tasks" element={<RecordsPage key="task" kind="task" connection={connection} />} />
       <Route path="/notes" element={<RecordsPage key="note" kind="note" connection={connection} />} />
       <Route path="/calendar" element={<CalendarPage connection={connection} />} />

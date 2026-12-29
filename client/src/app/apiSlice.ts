@@ -85,7 +85,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
 export const api = createApi({
   baseQuery: localQuery,
   serializeQueryArgs: ({ endpointName, queryArgs }) => `${endpointName}:${(queryArgs as Connection).origin}`,
-  tagTypes: ['Settings', 'Health', 'Records', 'History', 'Calendar', 'Folders'],
+  tagTypes: ['Settings', 'Health', 'Records', 'History', 'Calendar', 'Folders', 'Models', 'ModelReply', 'Usage', 'ChatHistory'],
   endpoints: (build) => ({
     health: build.query<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),

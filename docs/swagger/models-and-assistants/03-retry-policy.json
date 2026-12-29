@@ -1,0 +1,17 @@
+{
+  "retries": 1,
+  "delay_ms": 350,
+  "retry_on": [
+    "timeout",
+    "network",
+    "rate_limit"
+  ],
+  "fallback_on": [
+    "timeout",
+    "network",
+    "rate_limit",
+    "auth",
+    "invalid_output"
+  ],
+  "fallbacks": []
+}
