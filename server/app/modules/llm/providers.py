@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import dataclass
+import socket
 import ssl
 from urllib.parse import quote, urlsplit
 
@@ -52,13 +53,26 @@ def compatible_url(value):
 
 
 def connection_failure(error):
-    cause = error
-    while cause is not None:
+    pending = [error]
+    visited = set()
+    while pending:
+        cause = pending.pop()
+        if id(cause) in visited:
+            continue
+        visited.add(id(cause))
         if isinstance(cause, ssl.SSLCertVerificationError):
             return ProviderFailure("network", "TLS certificate verification failed. Use the approved certificate settings from the terminal where the SDK sample works.")
         if isinstance(cause, FileNotFoundError):
             return ProviderFailure("network", "A configured certificate file could not be opened. Check its path in the backend terminal.")
-        cause = cause.__cause__
+        if isinstance(cause, socket.gaierror):
+            return ProviderFailure("network", "The backend could not resolve the gateway or proxy hostname. Check the Base URL and company network or VPN.")
+        if isinstance(cause, httpx.ProxyError):
+            return ProviderFailure("network", "The backend's proxy could not connect to the provider. Start Lumi from the terminal where the SDK sample works.")
+        if isinstance(cause, ConnectionRefusedError):
+            return ProviderFailure("network", "The gateway or proxy refused the connection. Check the Base URL and whether the service is reachable from this terminal.")
+        if isinstance(cause, ConnectionResetError):
+            return ProviderFailure("network", "The gateway or proxy closed the connection before replying.")
+        pending.extend(link for link in (cause.__cause__, cause.__context__) if link is not None)
     return ProviderFailure("network")
 
 
