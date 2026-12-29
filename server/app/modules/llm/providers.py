@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import ssl
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -22,8 +23,8 @@ ERRORS = {
 
 
 class ProviderFailure(Exception):
-    def __init__(self, reason):
-        super().__init__(ERRORS[reason])
+    def __init__(self, reason, detail=None):
+        super().__init__(detail or ERRORS[reason])
         self.reason = reason
 
 
@@ -65,10 +66,21 @@ class ProviderClient:
     def catalog(self):
         return [{"id": id_, "label": settings[0], "configured": self.details(id_)[3]} for id_, settings in PROVIDERS.items()]
 
+    def tls_verification(self, provider):
+        if provider != "compatible" or (self.env.get("LUMI_COMPATIBLE_SYSTEM_CA") or "").strip().lower() != "true":
+            return True
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_default_certs()
+        return context
+
+    def use_environment(self, provider):
+        return provider == "compatible" and (self.env.get("LUMI_COMPATIBLE_TRUST_ENV") or "").strip().lower() == "true"
+
     def target(self, provider, suffix):
         _, url, key, configured = self.details(provider)
         if not configured:
-            raise ProviderFailure("auth")
+            detail = "Set ANTHROPIC_API_KEY in Lumi's .env and restart the backend." if provider == "anthropic" else None
+            raise ProviderFailure("auth", detail)
         if provider == "anthropic":
             headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
         elif provider == "gemini":
@@ -80,21 +92,30 @@ class ProviderClient:
     def request(self, provider, suffix, timeout):
         url, headers = self.target(provider, suffix)
         try:
-            with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, transport=self.transport) as client:
+            with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=self.use_environment(provider), transport=self.transport,
+                              verify=self.tls_verification(provider)) as client:
                 response = client.get(url, headers=headers)
         except httpx.TimeoutException:
             raise ProviderFailure("timeout") from None
-        except (httpx.RequestError, ValueError):
+        except (httpx.RequestError, OSError, ValueError):
             raise ProviderFailure("network") from None
-        return self.decode(response)
+        return self.decode(response, provider)
 
     @staticmethod
-    def decode(response):
+    def decode(response, provider):
         status = response.status_code
         if not response.is_success:
             reason = {401: "auth", 402: "auth", 403: "auth", 404: "unavailable", 405: "unavailable",
                       408: "timeout", 429: "rate_limit", 504: "timeout"}.get(status, "provider_error")
-            raise ProviderFailure(reason)
+            detail = None
+            if provider == "anthropic":
+                detail = {
+                    401: "Anthropic rejected the API key (401). Check ANTHROPIC_API_KEY in Lumi's .env and restart the backend.",
+                    402: "Anthropic reported a billing issue (402). Check API billing and credits in Claude Console.",
+                    403: "Anthropic denied access (403). Check that the key's Claude Console workspace can use this model.",
+                    404: "Anthropic could not find this model (404). Check its exact API model ID in Claude Console.",
+                }.get(status)
+            raise ProviderFailure(reason, detail)
         try:
             return response.json()
         except ValueError:
@@ -117,6 +138,8 @@ class ProviderClient:
                 raise error
 
     async def generate(self, provider, model, system, user, timeout):
+        if provider == "compatible" and self.details(provider)[2]:
+            return await self.compatible_completion(model, system, user, timeout)
         if provider == "anthropic":
             suffix = "/messages"
             body = {"model": model, "system": system, "max_tokens": 2000, "messages": [{"role": "user", "content": user}]}
@@ -131,13 +154,14 @@ class ProviderClient:
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         url, headers = self.target(provider, suffix)
         try:
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False, transport=self.transport) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=self.use_environment(provider), transport=self.transport,
+                                         verify=self.tls_verification(provider)) as client:
                 response = await client.post(url, headers=headers, json=body)
         except httpx.TimeoutException:
             raise ProviderFailure("timeout") from None
-        except (httpx.RequestError, ValueError):
+        except (httpx.RequestError, OSError, ValueError):
             raise ProviderFailure("network") from None
-        data = self.decode(response)
+        data = self.decode(response, provider)
         try:
             if provider == "anthropic":
                 body = "".join(item.get("text", "") for item in data["content"] if item["type"] == "text")
@@ -155,4 +179,34 @@ class ProviderClient:
             usage = data.get("usage") or {}
             return ModelOutput(body, token_count(usage.get("prompt_tokens")), token_count(usage.get("completion_tokens")))
         except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+            raise ProviderFailure("invalid_output") from None
+
+    async def compatible_completion(self, model, system, user, timeout):
+        from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
+
+        _, url, key, configured = self.details("compatible")
+        if not configured:
+            raise ProviderFailure("auth")
+        try:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, transport=self.transport,
+                                         trust_env=self.use_environment("compatible"), verify=self.tls_verification("compatible")) as client:
+                sdk = AsyncOpenAI(api_key=key, base_url=url, timeout=timeout, max_retries=0, http_client=client)
+                result = await sdk.chat.completions.create(model=model, messages=[
+                    {"role": "system", "content": system}, {"role": "user", "content": user},
+                ])
+        except APITimeoutError:
+            raise ProviderFailure("timeout") from None
+        except APIStatusError as error:
+            self.decode(error.response, "compatible")
+            raise ProviderFailure("provider_error") from None
+        except (APIConnectionError, OSError, ValueError):
+            raise ProviderFailure("network") from None
+        try:
+            text = result.choices[0].message.content
+            if not isinstance(text, str):
+                raise ValueError
+            usage = result.usage
+            return ModelOutput(text, token_count(usage.prompt_tokens) if usage else None,
+                               token_count(usage.completion_tokens) if usage else None)
+        except (AttributeError, IndexError, TypeError, ValueError):
             raise ProviderFailure("invalid_output") from None
