@@ -38,7 +38,7 @@ test('registers a compatible model and confirms a structured assistant action', 
   await expect(row).toContainText('Default')
   await page.screenshot({ path: testInfo.outputPath('models-catalog.png') })
 
-  await page.getByRole('link', { name: 'Assistants', exact: true }).click()
+  await page.getByRole('link', { name: 'Chat', exact: true }).click()
   await page.getByRole('group', { name: 'Choose assistant' }).getByRole('button', { name: 'Task', exact: true }).click()
   await page.getByRole('textbox', { name: 'Message Lumi' }).fill('Please create a task to review my invoice.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -68,7 +68,7 @@ test('registers a compatible model and confirms a structured assistant action', 
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   expect((await sidebar.boundingBox())?.y).toBeCloseTo(sidebarTop!, 0)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByRole('link', { name: 'Assistants', exact: true }).click()
+  await page.getByRole('link', { name: 'Chat', exact: true }).click()
   const assistantPicker = page.getByRole('group', { name: 'Choose assistant' })
   await assistantPicker.getByRole('button', { name: 'Personal', exact: true }).click()
   await expect(page.getByText('Personal chats', { exact: true })).toBeVisible()

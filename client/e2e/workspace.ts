@@ -56,6 +56,22 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
           }))
           return
         }
+        if (body.messages[0]?.content.startsWith('You are a Lumi assistant.')) {
+          const instructions: string = body.messages[0].content
+          const result = instructions.includes('Check the draft') ? { issues: [] }
+            : instructions.includes('Extract source-supported') || instructions.includes('Identify uncertain') ? { observations: ['Asha agreed to send the report.'] }
+            : instructions.includes('Create clear slides') ? { title: 'Support presentation', slides: [
+              { title: 'April results', bullets: ['12 tickets resolved'], chart: [{ label: 'April', value: 12 }] },
+            ] }
+            : instructions.includes('Write an email draft') ? { subject: 'Re: Schedule', body: 'Could you confirm the date?' }
+            : { summary: 'The team agreed to share the report.', statements: ['Asha volunteered to send it.'],
+              commitments: [{ title: 'Send the report', owner: 'Asha', due: null, evidence: 'I will send the report.' }] }
+          response.end(JSON.stringify({
+            choices: [{ message: { content: JSON.stringify(result) } }],
+            usage: { prompt_tokens: 64, completion_tokens: 24 },
+          }))
+          return
+        }
         response.end(JSON.stringify({
           choices: [{ message: { content: JSON.stringify({
             answer: '**Invoice follow-up**\n\n[External example](https://example.com)\n\n<script>unsafe()</script>',

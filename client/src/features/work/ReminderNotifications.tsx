@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useNavigate } from 'react-router-dom'
 import { message } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
+import { Icon } from '../../components/atoms/Icon/Icon'
 import { useToast } from '../../components/organisms/ToastHost/ToastHost'
 import { workApi, type Job, type Workspace } from './workApi'
 import styles from './Workspace.module.scss'
@@ -16,8 +17,11 @@ const detailsPath = (job: Job) => '/reminders?' + new URLSearchParams({ schedule
 
 export function PendingReviewsButton() {
   const { count, open } = useContext(ReviewContext)
-  if (count === 0) return null
-  return <button type="button" className={styles.reviewButton} onClick={() => open()}>{count} pending</button>
+  const navigate = useNavigate()
+  return <button type="button" className={styles.reviewButton} aria-label={count ? undefined : 'Open reminders'}
+    title={count ? 'Review pending reminders' : 'Open reminders'} onClick={() => count ? open() : navigate('/reminders')}>
+    <Icon name={count ? 'bell-ring' : 'bell'} />{count > 0 && <span>{count} pending</span>}
+  </button>
 }
 
 export function PendingReviewStatus({ job }: { job: Job }) {

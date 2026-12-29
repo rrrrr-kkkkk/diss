@@ -9,7 +9,7 @@ export const jobLabels: Record<Job['state'], string> = {
   cancelled: 'Cancelled', finished: 'Finished', failed: 'Failed', missed: 'Missed',
 }
 export const jobKinds: Record<Job['kind'], string> = {
-  chat: 'Chat reply', reminder: 'Reminder', briefing: 'Daily briefing', import: 'File import', knowledge: 'Document indexing',
+  chat: 'Chat reply', reminder: 'Reminder', briefing: 'Daily briefing', import: 'File import', knowledge: 'Document indexing', assistant: 'Assistant run',
 }
 export const isActive = (job: Job) => ['waiting', 'running', 'retrying'].includes(job.state)
 

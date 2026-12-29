@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dueLabel, isOverdue, recordDate } from '../../../features/records/dates'
+import { meetingTask } from '../../../features/records/meetingTask'
 import type { LocalRecord, RecordKind } from '../../../features/records/recordsApi'
 import { Button } from '../../atoms/Button/Button'
 import styles from './WindowedRecords.module.scss'
@@ -16,6 +17,12 @@ function highlight(value: string, query: string) {
   return <>{offset > 0 && '…'}{value.slice(offset, offset + 140).split(new RegExp(pattern.source, 'giu')).map((text, index) =>
     index % 2 ? <mark key={index}>{text}</mark> : text,
   )}</>
+}
+
+function MeetingOwner({ details, done }: { details: LocalRecord['details']; done: boolean }) {
+  const meeting = meetingTask(details)
+  if (!meeting) return done ? <small>Done</small> : null
+  return <small>{done ? 'Done · ' : ''}Owner: {meeting.owner || 'Unassigned'}</small>
 }
 
 export function WindowedRecords({ records, kind, query, selected, onSelect, today, timezone, onRecover, recovering }: {
@@ -43,7 +50,7 @@ export function WindowedRecords({ records, kind, query, selected, onSelect, toda
           <span className={styles.label}>
             <strong>{highlight(record.title, query)}</strong>
             {kind === 'note' && <small>{highlight(record.body || 'Empty note', query)}</small>}
-            {kind === 'task' && record.status === 'done' && <small>Done</small>}
+            {kind === 'task' && <MeetingOwner details={record.details} done={record.status === 'done'} />}
             {kind === 'task' && (record.deleted_at || record.archived_at) && <small>{recordDate(record, timezone)}</small>}
           </span>
           {kind === 'task' ? <>

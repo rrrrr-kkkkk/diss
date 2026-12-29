@@ -11,6 +11,9 @@ import { Button } from './components/atoms/Button/Button'
 import { Banner } from './components/molecules/Banner/Banner'
 import styles from './App.module.scss'
 const ModelsPage = lazy(() => import('./pages/ModelsPage/ModelsPage').then(({ ModelsPage }) => ({ default: ModelsPage })))
+const AssistantsPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ AssistantsPage }) => ({ default: AssistantsPage })))
+const RunsPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ RunsPage }) => ({ default: RunsPage })))
+const MemoryPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ MemoryPage }) => ({ default: MemoryPage })))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage/DocumentsPage').then(({ DocumentsPage }) => ({ default: DocumentsPage })))
 const UsagePage = lazy(() => import('./pages/UsagePage/UsagePage').then(({ UsagePage }) => ({ default: UsagePage })))
 const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').then(({ AppShell }) => ({ default: AppShell })))
@@ -98,7 +101,9 @@ export function App() {
   return <Suspense fallback={<main role="status">Loading workspace…</main>}><Routes>
     <Route element={<AppShell connection={connection} onForget={forget} />}>
       <Route path="/chat" element={<HomePage connection={connection} />} />
-      <Route path="/assistants" element={<HomePage connection={connection} />} />
+      <Route path="/assistants" element={<AssistantsPage connection={connection} />} />
+      <Route path="/runs" element={<RunsPage connection={connection} />} />
+      <Route path="/memory" element={<MemoryPage connection={connection} />} />
       <Route path="/models" element={<ModelsPage connection={connection} />} />
       <Route path="/documents" element={<DocumentsPage connection={connection} />} />
       <Route path="/usage" element={<UsagePage connection={connection} />} />

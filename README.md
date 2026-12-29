@@ -68,7 +68,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0007_knowledge`.
+Run `alembic upgrade head` against the committed revisions when updating an existing database. The current head is `0008_assistant_runs`.
+
+## Assistants, Runs and Memory
+
+Select a default model in **Models**, then open **Assistants** to analyze meeting notes, create a standalone HTML presentation, or draft an email. **Runs** shows live progress and saved step output, with controls for resuming, replaying, branching and comparing runs. Review meeting commitments before adding tasks. **Memory** lets you control which facts assistants can use. See the [M7 plan](docs/M7.md).
 
 ## Documents
 

@@ -37,10 +37,11 @@ def local_reply(message):
 
 
 class WorkRunner:
-    def __init__(self, service, gateway=None, knowledge=None):
+    def __init__(self, service, gateway=None, knowledge=None, assistants=None):
         self.service = service
         self.gateway = gateway
         self.knowledge = knowledge
+        self.assistants = assistants
         self.running = {}
 
     async def run(self, closing):
@@ -69,6 +70,8 @@ class WorkRunner:
                 await self.import_file(job, closing)
             elif job["kind"] == "knowledge" and self.knowledge is not None:
                 await asyncio.to_thread(self.knowledge.index, job, closing)
+            elif job["kind"] == "assistant" and self.assistants is not None:
+                await self.assistants.execute(job, closing)
             elif not closing.is_set():
                 result = job["title"] if job["kind"] == "reminder" else await asyncio.to_thread(self.briefing, job)
                 if job["payload"].get("late"):

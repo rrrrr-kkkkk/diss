@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { message, type ApiError } from '../../../app/apiSlice'
 import type { Connection } from '../../../app/connection'
 import { useAppDispatch } from '../../../app/store'
 import { combineFields, editable, readDraft, writeDraft } from '../../../features/records/draft'
 import { isOverdue } from '../../../features/records/dates'
+import { meetingTask } from '../../../features/records/meetingTask'
 import { fieldsSchema, recordsApi, recordSchema, type LocalRecord, type RecordFields, type RecordKind } from '../../../features/records/recordsApi'
 import { Button } from '../../atoms/Button/Button'
 import { Icon } from '../../atoms/Icon/Icon'
@@ -68,6 +70,7 @@ export function RecordEditor({ connection, kind, initial, onSaved, onClose, toda
   const busy = saveState.isLoading || actionState.isLoading || retryAttempt !== undefined
   const locked = busy || !!base?.deleted_at || !!pending
   const overdue = kind === 'task' && !base?.deleted_at && !base?.archived_at && isOverdue(fields, today)
+  const meeting = kind === 'task' ? meetingTask(fields.details) : null
   const stale = Boolean(base && initial && initial.version > base.version)
   const combined = conflict ? combineFields(editable(base), fields, editable(conflict)) : undefined
   const maxBody = kind === 'task' ? 2000 : 50_000
@@ -239,6 +242,13 @@ export function RecordEditor({ connection, kind, initial, onSaved, onClose, toda
       : <form onSubmit={(event) => { event.preventDefault(); void save(true) }}>
         <fieldset disabled={locked}>
           <label>Title <input value={fields.title} maxLength={240} onChange={(event) => change('title', event.target.value)} required /></label>
+          {meeting && <>
+              <label>Owner <input value={meeting.owner} maxLength={120} placeholder="Unassigned"
+                onChange={(event) => change('details', { ...fields.details, meeting_task: {
+                  owner: event.target.value || null, run_id: meeting.runId,
+                } })} /></label>
+              {meeting.runId && <Link to={`/runs?${new URLSearchParams({ id: meeting.runId })}`}>Open source meeting</Link>}
+          </>}
           {kind === 'task' && <label>Due <input type="date" aria-label="Due" aria-describedby={overdue ? "task-due-overdue" : undefined}
             value={fields.due ?? ''} onChange={(event) => change('due', event.target.value || null)} />
             {overdue && <small id="task-due-overdue" className={styles.overdue}>Overdue</small>}</label>}

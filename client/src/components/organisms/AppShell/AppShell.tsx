@@ -18,8 +18,8 @@ const groups = [
   [['Chat', 'message-square', '/chat']],
   [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open', '/documents']],
-  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
-  [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain']],
+  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
+  [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain', '/memory']],
   [['Usage & cost', 'coins', '/usage'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
 ]
 

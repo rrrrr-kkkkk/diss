@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from uuid import uuid4
 
-from sqlalchemy import JSON, String, Text, case, delete, exists, func, insert, literal, select, text, update
+from sqlalchemy import JSON, String, Text, case, delete, exists, func, insert, literal, select, text, type_coerce, update
 
 from app.modules.records.model import receipts, records, versions
 from app.modules.records.schema import RecordFields
@@ -67,7 +67,15 @@ class RecordRepository:
             "due": records.c.due.asc().nulls_last(),
             "priority": case({"high": 0, "medium": 1, "low": 2}, value=records.c.priority),
         }[sort]
-        compact = {"body": preview.label("body"), "details": literal({}, type_=JSON).label("details")}
+        meeting = records.c.details["meeting_task"]
+        compact = {
+            "body": preview.label("body"),
+            "details": type_coerce(case(
+                (func.json_type(records.c.details, "$.meeting_task") == "object",
+                 func.json_object("meeting_task", func.json_object("owner", meeting["owner"].as_string()))),
+                else_=literal({}, type_=JSON),
+            ), JSON).label("details"),
+        }
         columns = [compact.get(column.name, column) for column in records.c] if summary else list(records.c)
         query_statement = select(*columns).select_from(source).where(*conditions).order_by(ordering, records.c.id)
         query_statement = query_statement.offset((page - 1) * limit).limit(limit)
@@ -97,7 +105,7 @@ class RecordRepository:
             versions.c.record_id == record_id, versions.c.version == version,
         ))
 
-    def _write(self, operation, request, apply, record_id=None):
+    def _write(self, operation, request, apply, record_id=None, after_save=None):
         operation_id = str(request.operation_id)
         payload = request.model_dump(mode="json", exclude={"operation_id"})
         canonical = json.dumps([operation, record_id, payload], sort_keys=True, separators=(",", ":"))
@@ -112,6 +120,8 @@ class RecordRepository:
                 saved = self._snapshot(connection, receipt["record_id"], receipt["version"])
                 if saved is None:
                     raise RecordError(410, "The saved record was removed by retention.")
+                if after_save:
+                    after_save(connection, saved)
                 return saved
 
             record = apply(connection)
@@ -121,6 +131,8 @@ class RecordRepository:
             connection.execute(insert(receipts).values(
                 operation_id=operation_id, signature=signature, record_id=record["id"], version=record["version"],
             ))
+            if after_save:
+                after_save(connection, record)
             return record
 
     @staticmethod
@@ -129,7 +141,7 @@ class RecordRepository:
             raise RecordError(422, "Task notes are limited to 2000 characters.")
         return fields.model_dump(mode="json")
 
-    def create(self, request):
+    def create(self, request, *, after_save=None):
         def apply(connection):
             parent_id = str(request.parent_id) if request.parent_id else None
             parent = self._load(connection, parent_id) if parent_id else None
@@ -141,7 +153,7 @@ class RecordRepository:
                 raise RecordError(422, "A message cannot be a parent.")
             return self.insert_record(connection, request.kind, request.fields, parent_id)
 
-        return self._write("create", request, apply)
+        return self._write("create", request, apply, after_save=after_save)
 
     def insert_record(self, connection, kind, fields, parent_id=None):
         stamp = now_utc()
