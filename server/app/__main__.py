@@ -1,5 +1,4 @@
 import argparse
-import asyncio
 
 import uvicorn
 
@@ -22,7 +21,7 @@ def main():
         if not configured or not key:
             parser.exit(1, "Set LUMI_COMPATIBLE_BASE_URL and LUMI_COMPATIBLE_API_KEY in the project's .env.\n")
         try:
-            asyncio.run(provider.generate("compatible", args.check_provider, "Reply with a short greeting.", "Hello", 30))
+            provider.compatible_completion(args.check_provider, "", "Say Hello to the user!", 30)
         except ProviderFailure as error:
             parser.exit(1, f"Provider check failed: {error}\n")
         print("Provider check passed. Lumi received a reply using its configured SDK connection.")

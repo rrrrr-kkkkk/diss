@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.security import authenticate
-from app.modules.llm.schema import AddModel, DefaultModel, EditModel, Policy
+from app.modules.llm.schema import AddModel, DefaultModel, DeleteModel, EditModel, Policy
 
 router = APIRouter(prefix="/api/v1/llm", tags=["Models and assistants"], dependencies=[Depends(authenticate)])
 
@@ -22,6 +22,11 @@ def add_model(request: Request, body: AddModel):
 @router.patch("/models/{model_id}")
 def edit_model(request: Request, model_id: UUID, body: EditModel):
     return request.app.state.gateway.catalog.save(body, str(model_id))
+
+
+@router.post("/models/{model_id}/delete")
+def delete_model(request: Request, model_id: UUID, body: DeleteModel):
+    return request.app.state.gateway.catalog.remove(str(model_id), body.version)
 
 
 @router.post("/default")

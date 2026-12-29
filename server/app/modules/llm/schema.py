@@ -18,7 +18,7 @@ class Strict(BaseModel):
 
 class ModelFields(Strict):
     provider: Provider
-    model: str = Field(min_length=1, max_length=150, pattern=r"^[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._:-]+)*$")
+    model: str = Field(min_length=1, max_length=150, pattern=r"^@?[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._:-]+)*$")
     label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     input_price: Price = Decimal("0")
     output_price: Price = Decimal("0")
@@ -28,7 +28,7 @@ class ModelFields(Strict):
     @field_validator("model")
     @classmethod
     def model_segments(cls, value):
-        if any(segment in {".", ".."} for segment in value.split("/")):
+        if any(segment in {".", ".."} for segment in value.removeprefix("@").split("/")):
             raise ValueError("Enter a provider model identifier.")
         return value
 
@@ -45,6 +45,10 @@ class EditModel(ModelFields):
 class DefaultModel(Strict):
     model_id: UUID | None
     confirm: bool = False
+
+
+class DeleteModel(Strict):
+    version: int = Field(ge=1)
 
 
 class Policy(Strict):

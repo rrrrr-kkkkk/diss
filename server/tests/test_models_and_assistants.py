@@ -67,6 +67,34 @@ def reply(answer, action=None):
             "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
 
 
+def test_compatible_sdk_and_delete_default_preserves_usage(setup):
+    setup[0]["LUMI_COMPATIBLE_API_KEY"] = TEST_KEY
+    identifier = "@anthropic/claude-fable-5"
+
+    def outbound(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": identifier})
+        assert request.url.path == "/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer " + TEST_KEY
+        assert json.loads(request.content)["model"] == identifier
+        return httpx.Response(200, json=reply("Gateway worked."))
+
+    with authenticated(setup, outbound) as client:
+        auth(client)
+        saved = model(client, identifier, provider="compatible")
+        post(client, API + "/default", {"model_id": saved["id"]})
+        assert client.patch(API + "/policy", json={"fallbacks": [saved["id"]]}).is_success
+        post(client, WORK + "/chat", {"operation_id": str(uuid4()), "thread_id": str(uuid4()), "message": "Hello"}, 201)
+        url = API + f"/models/{saved['id']}/delete"
+        assert client.post(url, json={"version": saved["version"]}).status_code == 409
+        assert work_once(client)["output"] == "Gateway worked."
+        assert client.post(url, json={"version": saved["version"] + 1}).status_code == 409
+        assert post(client, url, {"version": saved["version"]}) == {"deleted": True}
+        catalog = client.get(API + "/models").json()
+        assert catalog["models"] == [] and catalog["default_model_id"] is None and catalog["policy"]["fallbacks"] == []
+        assert client.get(API + "/usage").json()["total_attempts"] == 1
+
+
 def test_stop_cancels_an_inflight_provider_call(setup, monkeypatch):
     started = asyncio.Event()
     cancelled = asyncio.Event()

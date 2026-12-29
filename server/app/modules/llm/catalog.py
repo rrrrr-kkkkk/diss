@@ -6,6 +6,8 @@ from app.modules.llm.model import configuration, models
 from app.modules.llm.providers import ProviderFailure
 from app.modules.llm.schema import Policy
 from app.modules.records.repository import RecordError
+from app.modules.work.model import jobs
+from app.modules.work.service import WAITING
 
 
 def public_model(row, providers):
@@ -40,7 +42,8 @@ class Catalog:
         with self.work.engine.connect() as connection:
             config = self.get_config(connection)
             rows = connection.execute(select(models).order_by(models.c.provider, models.c.label)).mappings().all()
-        return {"providers": self.providers.catalog(), "models": [public_model(row, self.providers) for row in rows],
+        deleted = set(config.get("deleted_models", []))
+        return {"providers": self.providers.catalog(), "models": [public_model(row, self.providers) for row in rows if row["id"] not in deleted],
                 "default_model_id": config.get("default_model_id"),
                 "policy": Policy.model_validate(config.get("policy", {})).model_dump(mode="json")}
 
@@ -73,6 +76,8 @@ class Catalog:
                 if changed_cost(previous, values) and not request.confirm:
                     raise RecordError(409, "The new default is stronger or notably more expensive. Confirm to apply.")
         with self.work.write() as connection:
+            if key in self.get_config(connection).get("deleted_models", []):
+                raise RecordError(404, "This model was deleted. Add it again to use it.")
             if editing:
                 current = self.work.load(connection, models, key)
                 if current["version"] != request.version or is_default != (self.get_config(connection).get("default_model_id") == key):
@@ -87,6 +92,27 @@ class Catalog:
                 result = {"id": key, "version": 1, **values}
                 connection.execute(insert(models).values(**result))
         return public_model(result, self.providers)
+
+    def remove(self, model_id, version):
+        with self.work.write() as connection:
+            config = self.get_config(connection)
+            deleted = config.get("deleted_models", [])
+            if model_id in deleted:
+                return {"deleted": True}
+            model = self.work.load(connection, models, model_id)
+            if model["version"] != version:
+                raise RecordError(409, "This model changed. Refresh before deleting.")
+            policy = Policy.model_validate(config.get("policy", {})).model_dump(mode="json")
+            active_model = jobs.c.payload["model_id"].as_string()
+            affected = active_model.is_not(None) if model_id in policy["fallbacks"] else active_model == model_id
+            if connection.scalar(select(jobs.c.id).where(jobs.c.kind == "chat", jobs.c.state.in_((*WAITING, "running")), affected).limit(1)):
+                raise RecordError(409, "Wait for active replies using this model to finish or stop them before deleting it.")
+            self.work.save(connection, models, model, enabled=0, version=version + 1)
+            policy["fallbacks"] = [key for key in policy["fallbacks"] if key != model_id]
+            current = config.get("default_model_id")
+            self.save_config(connection, {**config, "deleted_models": [*deleted, model_id], "policy": policy,
+                                          "default_model_id": None if current == model_id else current})
+        return {"deleted": True}
 
     def set_default(self, request):
         next_id = str(request.model_id) if request.model_id else None

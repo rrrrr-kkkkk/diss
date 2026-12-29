@@ -7,6 +7,7 @@ python-dotenv==1.1.0
 tzdata==2025.2
 pytest==8.4.1
 httpx==0.28.1
+openai==2.14.0
 PyJWT==2.12.1
 langchain-core==0.3.79
 langgraph==0.6.11

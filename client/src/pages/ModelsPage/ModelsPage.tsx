@@ -141,11 +141,26 @@ function PolicyForm({ connection, saved, models }: { connection: Connection; sav
 export function ModelsPage({ connection }: { connection: Connection }) {
   const query = llmApi.useModelCatalogQuery(connection)
   const [choose, choosing] = llmApi.useChooseModelMutation()
+  const [remove, removing] = llmApi.useDeleteModelMutation()
+  const [deletion, setDeletion] = useState<Model>()
+  const [deleteError, setDeleteError] = useState('')
   const [editor, setEditor] = useState<Model | 'new'>()
   const [selection, setSelection] = useState<{ model: Model; reason: string }>()
   const [error, setError] = useState('')
   const notify = useToast()
   const data = query.data
+  async function deleteModel(model: Model) {
+    setDeleteError('')
+    try {
+      await remove({ connection, id: model.id, version: model.version }).unwrap()
+      if (selection?.model.id === model.id) setSelection(undefined)
+      setDeletion(undefined)
+      notify({ text: 'Model deleted.' })
+    } catch (error) {
+      setDeleteError(message(error, 'Could not delete the model.'))
+      void query.refetch()
+    }
+  }
   async function select(model: Model | null, confirmed = false) {
     setError('')
     try {
@@ -180,6 +195,7 @@ export function ModelsPage({ connection }: { connection: Connection }) {
               <td><div className={styles.actions}><button onClick={() => setEditor(model)}>Edit</button>
                 <button disabled={choosing.isLoading || data.default_model_id === model.id || !model.enabled || !model.configured}
                   onClick={() => void select(model)}>Set default</button>
+                <button type="button" className={styles.danger} onClick={() => { setDeleteError(''); setDeletion(model) }}>Delete</button>
               </div></td>
             </tr>)}</tbody>
           </table></div>}
@@ -195,6 +211,19 @@ export function ModelsPage({ connection }: { connection: Connection }) {
       <p className={styles.muted}>Add provider credentials in the backend environment and restart Lumi. Enter the provider’s exact model ID and prices in USD per million tokens.</p>
       <PolicyForm key={JSON.stringify(data.policy)} connection={connection} saved={data.policy} models={data.models} />
       {editor && <ModelEditor connection={connection} current={editor === 'new' ? undefined : editor} providers={data.providers} close={() => setEditor(undefined)} />}
+      {deletion && <dialog ref={(element) => { if (element && !element.open) element.showModal() }} className={styles.dialog}
+        aria-labelledby="delete-model-title" onCancel={(event) => { event.preventDefault(); if (!removing.isLoading) setDeletion(undefined) }}>
+        <div className={styles.form}>
+          <h2 id="delete-model-title">Delete {deletion.label}?</h2>
+          <p>{data.default_model_id === deletion.id ? 'Lumi will switch to local guidance. ' : ''}Recorded usage will remain available.</p>
+          {deleteError && <p className={styles.error} role="alert">{deleteError}</p>}
+          <div className={styles.actions}>
+            <button type="button" disabled={removing.isLoading} onClick={() => setDeletion(undefined)}>Keep model</button>
+            <button type="button" className={styles.danger} disabled={removing.isLoading}
+              onClick={() => void deleteModel(deletion)}>Delete model</button>
+          </div>
+        </div>
+      </dialog>}
     </>}
   </section>
 }

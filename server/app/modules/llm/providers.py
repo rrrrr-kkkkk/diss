@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 import ssl
 from urllib.parse import quote, urlsplit
@@ -161,7 +162,13 @@ class ProviderClient:
 
     async def generate(self, provider, model, system, user, timeout):
         if provider == "compatible" and self.details(provider)[2]:
-            return await self.compatible_completion(model, system, user, timeout)
+            worker = asyncio.create_task(asyncio.to_thread(self.compatible_completion, model, system, user, timeout))
+            try:
+                return await asyncio.shield(worker)
+            except asyncio.CancelledError:
+                # Keep the queue slot until the synchronous SDK request exits.
+                await asyncio.gather(worker, return_exceptions=True)
+                raise
         if provider == "anthropic":
             suffix = "/messages"
             body = {"model": model, "system": system, "max_tokens": 2000, "messages": [{"role": "user", "content": user}]}
@@ -203,19 +210,19 @@ class ProviderClient:
         except (AttributeError, KeyError, IndexError, TypeError, ValueError):
             raise ProviderFailure("invalid_output") from None
 
-    async def compatible_completion(self, model, system, user, timeout):
-        from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
+    def compatible_completion(self, model, system, user, timeout):
+        from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
         _, url, key, configured = self.details("compatible")
-        if not configured:
+        if not configured or not key:
             raise ProviderFailure("auth")
+        messages = [{"role": "system", "content": system}] if system else []
+        messages.append({"role": "user", "content": user})
         try:
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, transport=self.transport,
-                                         trust_env=self.use_environment("compatible"), verify=self.tls_verification("compatible")) as client:
-                sdk = AsyncOpenAI(api_key=key, base_url=url, timeout=timeout, max_retries=0, http_client=client)
-                result = await sdk.chat.completions.create(model=model, messages=[
-                    {"role": "system", "content": system}, {"role": "user", "content": user},
-                ])
+            with httpx.Client(timeout=timeout, follow_redirects=False, transport=self.transport,
+                              trust_env=self.use_environment("compatible"), verify=self.tls_verification("compatible")) as client:
+                sdk = OpenAI(api_key=key, base_url=url, timeout=timeout, max_retries=0, http_client=client)
+                result = sdk.chat.completions.create(model=model, messages=messages)
         except APITimeoutError:
             raise ProviderFailure("timeout") from None
         except APIStatusError as error:

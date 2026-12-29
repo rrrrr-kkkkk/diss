@@ -68,6 +68,7 @@
 .warning, .error { padding: 7px 9px; border-radius: 7px; overflow-wrap: anywhere; }
 .warning { background: var(--warning-bg); color: var(--warning-text); }
 .error { background: var(--error-bg); color: var(--error-text); }
+.page button.danger, .dialog button.danger { color: var(--error-text); background: var(--error-bg); }
 .actionCard { padding: 9px; border: 1px solid var(--border); border-inline-start: 4px solid var(--primary-text); background: var(--bg-sunken); border-radius: 7px; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .actionCard p { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 .attempts { color: var(--text-2); font-size: 12px; }

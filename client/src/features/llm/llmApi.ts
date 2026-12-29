@@ -63,6 +63,11 @@ export const llmApi = api.injectEndpoints({
       query: ({ connection, ...body }) => ({ connection, path: `${base}/default`, method: 'POST', body, schema: catalog }),
       invalidatesTags: ['Models'],
     }),
+    deleteModel: build.mutation<{ deleted: boolean }, { connection: Connection; id: string; version: number }>({
+      query: ({ connection, id, version }) => ({ connection, path: `${base}/models/${id}/delete`, method: 'POST',
+        body: { version }, schema: z.object({ deleted: z.boolean() }) }),
+      invalidatesTags: (_result, error) => error ? [] : ['Models'],
+    }),
     savePolicy: build.mutation<z.infer<typeof catalog>, { connection: Connection; policy: Policy }>({
       query: ({ connection, policy }) => ({ connection, path: `${base}/policy`, method: 'PATCH', body: policy, schema: catalog }),
       invalidatesTags: ['Models'],
