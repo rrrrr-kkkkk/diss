@@ -16,12 +16,12 @@ import { safetyApi } from '../../../features/safety/safetyApi'
 import styles from './AppShell.module.scss'
 
 const groups = [
-  [['Chat', 'message-square', '/chat']],
+  [['Ask', 'message-square', '/ask'], ['Chat', 'message-square', '/chat']],
   [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open', '/documents']],
-  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell-ring', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
+  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell-ring', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow', '/workflows'], ['Assistants', 'bot', '/assistants']],
   [['Approvals', 'shield-check', '/approvals'], ['Rules', 'sliders-horizontal', '/rules'], ['Audit', 'scroll-text', '/audit'],
-    ['Privacy & data', 'shield', '/privacy'], ['Memory', 'brain', '/memory']],
+    ['Privacy & data', 'lock', '/privacy'], ['Memory', 'brain', '/memory']],
   [['Usage & cost', 'coins', '/usage'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
 ]
 

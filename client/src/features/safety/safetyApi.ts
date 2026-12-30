@@ -4,7 +4,7 @@ import type { Connection } from '../../app/connection'
 
 export const assistantNames = ['all', 'general', 'personal', 'task', 'calendar', 'documents', 'research', 'table',
   'meeting', 'presentation', 'email'] as const
-export const actionNames = ['model', 'read_documents', 'index_folder', 'create_task', 'complete_task', 'create_event', 'move_event', 'remember_preference'] as const
+export const actionNames = ['model', 'read_documents', 'index_folder', 'create_task', 'complete_task', 'create_event', 'move_event', 'remember_preference', 'external_tool', 'send_email', 'run_plugin'] as const
 const assistant = z.enum(assistantNames)
 const action = z.enum(actionNames)
 const ruleDecision = z.enum(['allow', 'approval', 'deny'])

@@ -8,7 +8,7 @@ import { actionNames, assistantNames, safetyApi, type RuleAction, type RuleAssis
 import styles from '../../features/safety/Safety.module.scss'
 
 const label = (value: string) => value.replaceAll('_', ' ')
-const writeActions = new Set<RuleAction>(['create_task', 'complete_task', 'create_event', 'move_event', 'remember_preference'])
+const writeActions = new Set<RuleAction>(['create_task', 'complete_task', 'create_event', 'move_event', 'remember_preference', 'send_email'])
 const formatTime = (value: string) => new Date(value).toLocaleString()
 
 export function DryRunSwitch({ connection }: { connection: Connection }) {

@@ -18,9 +18,10 @@ async function availablePort() {
   return address.port
 }
 
-export const test = base.extend<{ workspace: { folder: string; backend: string }; connected: boolean; mockModels: boolean }>({
+export const test = base.extend<{ workspace: { folder: string; backend: string }; connected: boolean; mockModels: boolean; mockMail: boolean }>({
   mockModels: [false, { option: true }],
-  workspace: [async ({ request, mockModels }, use) => {
+  mockMail: [false, { option: true }],
+  workspace: [async ({ request, mockModels, mockMail }, use) => {
     const root = fileURLToPath(new URL('../../', import.meta.url))
     const temporaryRoot = await realpath(tmpdir())
     const folder = await realpath(await mkdtemp(join(temporaryRoot, 'lumi-browser-e2e-')))
@@ -91,9 +92,22 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
     const providerAddress = provider?.address()
     const providerEnv = providerAddress && typeof providerAddress !== 'string'
       ? { LUMI_COMPATIBLE_BASE_URL: `http://127.0.0.1:${providerAddress.port}/v1`, LUMI_COMPATIBLE_API_KEY: 'browser-mock-credential' } : {}
-    const child = spawn(python, ['-m', 'app', '--port', String(port)], {
+    const mailFixture = [
+      'import json, os, sys, uvicorn',
+      'from pathlib import Path',
+      'from app.main import create_app',
+      'from app.modules.automation.mail import WorkflowMailer',
+      'def capture(self, recipient, subject, body):',
+      '    with (Path(os.environ["DATA_FOLDER"]) / "test-mail.jsonl").open("a") as stream:',
+      '        stream.write(json.dumps({"recipient": recipient, "subject": subject, "body": body}) + "\\n")',
+      'WorkflowMailer.send = capture',
+      'port = int(sys.argv[1])',
+      'uvicorn.run(create_app(cli={"api_port": port}), host="127.0.0.1", port=port)',
+    ].join('\n')
+    const child = spawn(python, mockMail ? ['-c', mailFixture, String(port)] : ['-m', 'app', '--port', String(port)], {
       cwd: join(root, 'server'), windowsHide: true,
-      env: { ...process.env, ...providerEnv, LOCAL_API_TOKEN: token, DATA_FOLDER: folder, DATABASE_URL: 'sqlite:///test.db', SETTINGS_FILE: join(folder, 'settings.json') },
+      env: { ...process.env, ...providerEnv, LOCAL_API_TOKEN: token, DATA_FOLDER: folder, DATABASE_URL: 'sqlite:///test.db', SETTINGS_FILE: join(folder, 'settings.json'),
+        LUMI_SMTP_HOST: mockMail ? 'smtp.example.test' : '', LUMI_SMTP_FROM: mockMail ? 'lumi@example.test' : '' },
       stdio: ['ignore', 'ignore', 'pipe'],
     })
     let serverLog = ''

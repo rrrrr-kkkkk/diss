@@ -375,6 +375,9 @@ class SafetyService:
             denied = connection.scalar(select(func.count()).select_from(audit).where(
                 audit.c.action.in_(("read_documents", "index_folder")), audit.c.decision == "deny", audit.c.created_at >= cutoff,
             ))
+            expired_reviews = connection.scalar(select(func.count()).select_from(audit).where(
+                audit.c.action == "workflow_review", audit.c.decision == "expired", audit.c.created_at >= cutoff,
+            ))
         total = daily.pop(today, Decimal(0))
         average = sum(daily.values(), Decimal(0)) / 7
         items = []
@@ -382,4 +385,6 @@ class SafetyService:
             items.append({"kind": "spend", "message": f"Today's recorded provider spend is USD {total:.4f}."})
         if file_count >= policy.file_alert_count or denied:
             items.append({"kind": "files", "message": f"{file_count} files checked and {denied} requests blocked in the last 24 hours."})
+        if expired_reviews:
+            items.append({"kind": "workflow_review", "message": f"{expired_reviews} workflow reviews expired in the last 24 hours. Open Workflows to review the run history."})
         return {"items": items}

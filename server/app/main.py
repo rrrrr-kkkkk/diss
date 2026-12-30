@@ -33,6 +33,10 @@ from app.modules.settings.controller import router as settings_router
 from app.modules.settings.service import SettingsService
 from app.modules.safety.controller import router as safety_router
 from app.modules.safety.service import SafetyService
+from app.modules.automation.routing import router as routing_router
+from app.modules.automation.mcp_tools import router as mcp_router
+from app.modules.automation.mail import WorkflowMailer, process_mail
+from app.modules.automation.workflows import router as workflows_router, review_router, review_message, start_due_workflows
 from app.modules.work.controller import router as work_router
 from app.modules.work.runner import WorkRunner
 from app.modules.work.service import WorkService
@@ -47,7 +51,10 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
         app.state.token = access_token(env)
         app.state.session_key = token_bytes(32)
         app.state.settings = SettingsService(settings_path, env, cli)
+        app.state.mcp_config = env.get("LUMI_MCP_SERVERS") or "{}"
+        app.state.mailer = WorkflowMailer(env)
         active = app.state.settings.active
+        app.state.review_page_url = env.get("LUMI_REVIEW_PAGE_URL") or f"http://127.0.0.1:{active['api_port']}/workflow-review"
         app.state.profile = local_profile(env)
         engine = make_engine(env, active["data_folder"])
         try:
@@ -71,10 +78,13 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
                 app.state.active_requests = 0
                 app.state.llm_key_configured = any(provider["configured"] for provider in app.state.gateway.providers.catalog())
                 await asyncio.to_thread(app.state.work.recover_interrupted)
+                while await asyncio.to_thread(process_mail, app.state, review_message, recover=True):
+                    pass
                 def start_worker():
                     app.state.worker_closing = asyncio.Event()
                     app.state.worker = asyncio.create_task(WorkRunner(
                         app.state.work, app.state.gateway, app.state.knowledge, AssistantWorkflow(app.state.agents),
+                        workflow_schedule=lambda: start_due_workflows(app.state),
                     ).run(app.state.worker_closing))
 
                 app.state.start_worker = start_worker
@@ -130,6 +140,10 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
     app.include_router(knowledge_router)
     app.include_router(agents_router)
     app.include_router(safety_router)
+    app.include_router(routing_router)
+    app.include_router(mcp_router)
+    app.include_router(review_router)
+    app.include_router(workflows_router)
     app.include_router(work_router)
     app.include_router(llm_router)
     app.include_router(connection_router)

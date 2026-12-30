@@ -62,8 +62,15 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
     if (!response.ok) {
       const errorBody = z.object({ detail: z.union([z.string(), z.object({ message: z.string(), current: z.unknown() })]) }).safeParse(json)
       const detail = errorBody.success ? errorBody.data.detail : undefined
+      const workflowError = path.startsWith('/api/v1/workflows') ? z.object({
+        detail: z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() })),
+      }).safeParse(json) : undefined
+      const issue = workflowError?.success ? workflowError.data.detail[0] : undefined
+      const step = issue?.loc[1] === 'steps' && typeof issue.loc[2] === 'number' ? issue.loc[2] + 1 : undefined
       return { error: { kind: 'response', status: response.status,
-        message: typeof detail === 'string' ? detail : detail?.message ?? 'The backend could not complete the request.',
+        message: typeof detail === 'string' ? detail : detail?.message ?? (issue
+          ? `${step ? `Step ${step}. ` : ''}${issue.loc.slice(step ? 3 : 1).join(' ')} ${issue.msg}`.trim()
+          : 'The backend could not complete the request.'),
         current: typeof detail === 'object' ? detail.current : undefined,
       } }
     }

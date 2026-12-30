@@ -6,9 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 Assistant = Literal["all", "general", "personal", "task", "calendar", "documents", "research", "table",
                     "meeting", "presentation", "email"]
 Action = Literal["model", "read_documents", "index_folder", "create_task", "complete_task",
-                 "create_event", "move_event", "remember_preference"]
+                 "create_event", "move_event", "remember_preference", "external_tool", "send_email", "run_plugin"]
 Decision = Literal["allow", "approval", "deny"]
-WRITES = {"create_task", "complete_task", "create_event", "move_event", "remember_preference"}
+WRITES = {"create_task", "complete_task", "create_event", "move_event", "remember_preference", "send_email"}
 
 
 def document_assistant(mode):

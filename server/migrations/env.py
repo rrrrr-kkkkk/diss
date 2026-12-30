@@ -3,6 +3,7 @@ from alembic import context
 from app.core.database import database_url, make_engine
 from app.modules.agents import model as agent_model  # noqa: F401
 from app.modules.safety import model as safety_model  # noqa: F401
+from app.modules.automation import model as automation_model  # noqa: F401
 from app.modules.knowledge import model as knowledge_model  # noqa: F401
 from app.modules.llm.model import metadata
 

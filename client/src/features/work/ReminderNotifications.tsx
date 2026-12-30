@@ -20,7 +20,7 @@ export function PendingReviewsButton() {
   const navigate = useNavigate()
   return <button type="button" className={styles.reviewButton} aria-label={count ? undefined : 'Open reminders'}
     title={count ? 'Review pending reminders' : 'Open reminders'} onClick={() => count ? open() : navigate('/reminders')}>
-    <Icon name={count ? 'bell-ring' : 'bell'} />{count > 0 && <span>{count} pending</span>}
+    <Icon name="bell-ring" />{count > 0 && <span>{count} pending</span>}
   </button>
 }
 

@@ -15,6 +15,8 @@ const AssistantsPage = lazy(() => import('./pages/AgentPages/AgentPages').then((
 const RunsPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ RunsPage }) => ({ default: RunsPage })))
 const MemoryPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ MemoryPage }) => ({ default: MemoryPage })))
 const ApprovalsPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ ApprovalsPage }) => ({ default: ApprovalsPage })))
+const AskPage = lazy(() => import('./pages/Automation/AskPage').then(({ AskPage }) => ({ default: AskPage })))
+const WorkflowsPage = lazy(() => import('./pages/Automation/WorkflowsPage'))
 const RulesPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ RulesPage }) => ({ default: RulesPage })))
 const AuditPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ AuditPage }) => ({ default: AuditPage })))
 const PrivacyPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ PrivacyPage }) => ({ default: PrivacyPage })))
@@ -125,6 +127,8 @@ export function App() {
   return <Suspense fallback={<main role="status">Loading workspace…</main>}><Routes>
     <Route element={<AppShell connection={connection} onForget={forget} />}>
       <Route path="/chat" element={<HomePage connection={connection} />} />
+      <Route path="/ask" element={<AskPage connection={connection} />} />
+      <Route path="/workflows" element={<WorkflowsPage connection={connection} />} />
       <Route path="/assistants" element={<AssistantsPage connection={connection} />} />
       <Route path="/runs" element={<RunsPage connection={connection} />} />
       <Route path="/memory" element={<MemoryPage connection={connection} />} />

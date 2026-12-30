@@ -3,6 +3,7 @@ import codecs
 from datetime import datetime, timedelta
 from functools import lru_cache
 from hashlib import sha256
+from time import monotonic
 
 from sqlalchemy import func, select
 
@@ -37,17 +38,22 @@ def local_reply(message):
 
 
 class WorkRunner:
-    def __init__(self, service, gateway=None, knowledge=None, assistants=None):
+    def __init__(self, service, gateway=None, knowledge=None, assistants=None, workflow_schedule=None):
         self.service = service
         self.gateway = gateway
         self.knowledge = knowledge
         self.assistants = assistants
+        self.workflow_schedule = workflow_schedule
         self.running = {}
 
     async def run(self, closing):
+        next_workflow_check = 0
         while not closing.is_set():
             try:
                 await asyncio.to_thread(self.service.schedule_due)
+                if self.workflow_schedule and monotonic() >= next_workflow_check:
+                    next_workflow_check = monotonic() + 2
+                    await asyncio.to_thread(self.workflow_schedule)
                 self.running = {key: task for key, task in self.running.items() if not task.done()}
                 while len(self.running) < self.service.capacity() and not closing.is_set():
                     job = await asyncio.to_thread(self.service.claim, tuple(self.running))

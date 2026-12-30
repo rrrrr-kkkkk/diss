@@ -1,0 +1,35 @@
+.path {
+  display: grid;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  max-height: 375px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+}
+
+.path li {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.path li:not(:last-child)::after {
+  content: '';
+  height: 18px;
+  border-inline-start: 2px solid currentColor;
+  margin-inline-start: 20px;
+}
+
+.path button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.branch {
+  margin-inline-start: 20px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px dashed currentColor;
+}

@@ -23,7 +23,7 @@ For a database-only update or to confirm its version:
 .\.venv\Scripts\python.exe -m alembic -c server/alembic.ini current
 ```
 
-Expected migration head is **`0009_safety_controls (head)`**.
+Expected migration head is **`0010_workflows (head)`**.
 
 ### 2. Start the backend and frontend
 
@@ -80,6 +80,7 @@ These are manual checks for the target laptop. The expected results below are a 
 | **M6 — Documents and RAG** | Answer questions using indexed sources and show the evidence. | Index a test folder in **Documents**, ask a question, and open the cited passage. Use **Contradictions & quality** to compare disagreements and run the built-in benchmark. |
 | **M7 — Runs and memory** | Save multi-step work so it can be resumed, replayed and compared. | Run **Assistants → Meeting notes**. In **Runs**, review the result, add a commitment to Tasks, and compare a replay. In **Memory**, save a test fact and open **Why?**. |
 | **M8 — Safety and data controls** | Let the user review actions, narrow access, inspect the audit record, and manage workspace data. | Open **Approvals**, **Rules**, **Audit**, and **Privacy & data**. Use the dry-run check below first. |
+| **M9 — Ask and workflow builder** | Route requests and build versioned routines with simulation and review. | Open **Ask** or **Workflows**. See the [M9 walkthrough](docs/M9.md). |
 
 ### M6 example
 
