@@ -20,7 +20,7 @@ async function availablePort() {
 
 export const test = base.extend<{ workspace: { folder: string; backend: string }; connected: boolean; mockModels: boolean }>({
   mockModels: [false, { option: true }],
-  workspace: async ({ request, mockModels }, use) => {
+  workspace: [async ({ request, mockModels }, use) => {
     const root = fileURLToPath(new URL('../../', import.meta.url))
     const temporaryRoot = await realpath(tmpdir())
     const folder = await realpath(await mkdtemp(join(temporaryRoot, 'lumi-browser-e2e-')))
@@ -104,7 +104,7 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
       await expect.poll(async () => {
         if (child.exitCode !== null) throw new Error(serverLog)
         try { return (await request.get(`${backend}/docs`, { timeout: 1000 })).status() } catch { return 0 }
-      }, { timeout: 10_000 }).toBe(200)
+      }, { timeout: 25_000 }).toBe(200)
       await use({ folder, backend })
     } finally {
       if (child.pid && child.exitCode === null) {
@@ -118,7 +118,7 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
       provider?.close()
       await rm(folder, { recursive: true, force: true, maxRetries: 5 })
     }
-  },
+  }, { timeout: 40_000 }],
   connected: async ({ page, workspace }, use) => {
     await page.goto('/')
     await page.getByLabel('Backend address').fill(workspace.backend)

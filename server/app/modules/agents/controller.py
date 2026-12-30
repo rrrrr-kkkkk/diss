@@ -34,6 +34,11 @@ def create_task(request: Request, run_id: UUID, index: int = Path(ge=0)):
     return request.app.state.agents.add_task(str(run_id), index)
 
 
+@router.post("/runs/{run_id}/commitments/{index}/preview")
+def preview_task(request: Request, run_id: UUID, index: int = Path(ge=0)):
+    return request.app.state.agents.add_task(str(run_id), index, preview=True)
+
+
 @router.get("/runs/{run_id}/presentation", response_class=HTMLResponse)
 def download(request: Request, run_id: UUID):
     return HTMLResponse(request.app.state.agents.artifact(str(run_id)), headers={

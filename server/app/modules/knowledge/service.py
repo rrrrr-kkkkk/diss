@@ -13,6 +13,7 @@ from app.modules.knowledge.extract import MAX_BYTES, SUPPORTED, passages
 from app.modules.knowledge.model import documents, evaluations
 from app.modules.knowledge.retrieve import METHOD, contradictions, evaluate, rank
 from app.modules.records.repository import RecordError, now_utc
+from app.modules.safety.schema import document_assistant
 from app.modules.work.model import jobs
 
 
@@ -50,6 +51,7 @@ def read_file(root, path, expected):
 class KnowledgeService:
     def __init__(self, work):
         self.work = work
+        self.safety = None
 
     @staticmethod
     def grant(connection, folder_id):
@@ -61,6 +63,8 @@ class KnowledgeService:
         return row
 
     def queue(self, folder_id, repair):
+        if self.safety:
+            self.safety.guard("documents", "index_folder", folder_id)
         with self.work.write() as connection:
             folder = self.grant(connection, folder_id)
             self.work.ensure_index_available(connection, folder_id)
@@ -97,6 +101,8 @@ class KnowledgeService:
 
     def index(self, job, closing):
         folder_id = job["payload"]["folder_id"]
+        if self.safety:
+            self.safety.guard("documents", "index_folder", folder_id, log_allowed=False)
         condition = documents.c.folder_id == folder_id
         with self.work.engine.connect() as connection:
             root = local_path(self.grant(connection, folder_id)["path"])
@@ -106,6 +112,8 @@ class KnowledgeService:
             if closing.is_set():
                 return
             files[path] = info
+        if self.safety:
+            self.safety.log("documents", "index_folder", "checked", "Scanned files under the selected folder grant.", len(files))
         changed = skipped = 0
         for number, (path, info) in enumerate(files.items(), 1):
             if closing.is_set():
@@ -116,6 +124,8 @@ class KnowledgeService:
                     return
             stamp = signature(info)
             if previous.get(path) != stamp or job["payload"]["repair"]:
+                if self.safety:
+                    self.safety.guard("documents", "index_folder", folder_id, log_allowed=False)
                 content = []
                 issue = None
                 if info.st_size > MAX_BYTES:
@@ -167,6 +177,10 @@ class KnowledgeService:
 
     def ask(self, folder_id, question, mode):
         candidates = []
+        checked = 0
+        assistant = document_assistant(mode)
+        if self.safety:
+            self.safety.guard(assistant, "read_documents", folder_id)
         with self.work.engine.connect() as connection:
             root = local_path(self.grant(connection, folder_id)["path"])
             try:
@@ -186,9 +200,13 @@ class KnowledgeService:
                         continue
                     candidates.extend({**item, "path": row["path"], "folder_id": folder_id}
                                       for item in row["passages"])
+                    checked += 1
             except (DatabaseError, ValueError, TypeError):
                 raise RecordError(503, "The document index could not be read. Repair this folder’s index.") from None
         sources = rank(question, candidates, 8 if mode == "research" else 5)
+        if self.safety:
+            self.safety.guard(assistant, "read_documents", folder_id, checked)
+            self.safety.check_input(assistant, "\n".join(source["text"] for source in sources))
         conflicts = contradictions(sources)
         self.check_access(folder_id)
         if conflicts:

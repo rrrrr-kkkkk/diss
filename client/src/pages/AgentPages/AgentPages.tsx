@@ -6,6 +6,8 @@ import { Banner } from '../../components/molecules/Banner/Banner'
 import { useWorkFeed } from '../../features/work/WorkFeed'
 import { FeedNotice, isActive, JobBadge, localDate } from '../../features/work/WorkStatus'
 import { workApi } from '../../features/work/workApi'
+import { ApprovalDialog } from '../../features/safety/ApprovalDialog'
+import type { Approval } from '../../features/safety/safetyApi'
 import w from '../../features/work/Workspace.module.scss'
 import { agentApi, type AssistantKind, type AssistantRun, type FactInput, type MemoryFact } from './agentApi'
 import s from './AgentPages.module.scss'
@@ -155,6 +157,7 @@ export function RunsPage({ connection }: { connection: Connection }) {
   const [branch, setBranch] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [approval, setApproval] = useState<Approval>()
   const [confirmDelete, setConfirmDelete] = useState<string>()
   const [preview, setPreview] = useState<{ id: string; html: string }>()
   const runs = agentApi.useAssistantRunsQuery(connection, { pollingInterval: 3000, refetchOnMountOrArgChange: true })
@@ -165,7 +168,7 @@ export function RunsPage({ connection }: { connection: Connection }) {
   })
   const [derive, deriving] = agentApi.useDeriveAssistantMutation()
   const [control, controlling] = workApi.useControlJobMutation()
-  const [addTask] = agentApi.useAddCommitmentMutation()
+  const [previewTask] = agentApi.usePreviewCommitmentMutation()
   const run = detail.currentData
   const activeJob = workspace?.jobs.find((job) => job.id === id) ?? run?.job
   function selectRun(id: string) {
@@ -205,9 +208,9 @@ export function RunsPage({ connection }: { connection: Connection }) {
     setError('')
     setNotice('')
     try {
-      await addTask({ connection, id, index }).unwrap()
-      setNotice('Commitment linked to Tasks.')
-      await detail.refetch()
+      const item = await previewTask({ connection, id, index }).unwrap()
+      if ('expires_at' in item) setApproval(item)
+      else await detail.refetch()
     } catch (problem) { setError(message(problem, 'Could not create the task.')) }
   }
   async function download(showPreview = false) {
@@ -230,6 +233,8 @@ export function RunsPage({ connection }: { connection: Connection }) {
     <FeedNotice />
     {(error || detail.error) && <Banner tone="error">{error || message(detail.error, 'Could not open this run.')}</Banner>}
     {notice && <p role="status">{notice}</p>}
+    {approval && <ApprovalDialog key={approval.id} item={approval} connection={connection} onClose={() => setApproval(undefined)}
+      onResolved={() => void detail.refetch()} />}
     <div className={s.runLayout}>
       <section className={`${w.card} ${s.runList}`}><h2>All runs</h2>
         {runs.data?.map((item) => <button type="button" key={item.id} aria-pressed={id === item.id}

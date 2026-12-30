@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.security import authenticate
 from app.modules.llm.gateway import Exhausted
+from app.modules.safety.schema import document_assistant
 
 router = APIRouter(prefix="/api/v1/knowledge", tags=["Documents"], dependencies=[Depends(authenticate)])
 
@@ -56,6 +57,8 @@ async def ask(request: Request, body: Question):
             else:
                 reply["model_notice"] = "Showing the conflicting passages for review."
         await run_in_threadpool(knowledge.check_access, folder_id)
+        await run_in_threadpool(request.app.state.safety.guard, document_assistant(body.mode),
+                                "read_documents", folder_id, log_allowed=False)
     return reply
 
 

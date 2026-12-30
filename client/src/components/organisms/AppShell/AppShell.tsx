@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../../app/apiSlice'
 import type { Connection } from '../../../app/connection'
 import { globalSlice } from '../../../app/globalSlice'
@@ -12,14 +12,16 @@ import { CommandPalette, type Command } from '../CommandPalette/CommandPalette'
 import { ToastHost } from '../ToastHost/ToastHost'
 import { WorkFeedProvider } from '../../../features/work/WorkFeed'
 import { PendingReviewsButton } from '../../../features/work/ReminderNotifications'
+import { safetyApi } from '../../../features/safety/safetyApi'
 import styles from './AppShell.module.scss'
 
 const groups = [
   [['Chat', 'message-square', '/chat']],
   [['Tasks', 'list-checks', '/tasks'], ['Notes', 'sticky-note', '/notes'], ['Trash', 'trash-2', '/trash'], ['Calendar', 'calendar', '/calendar'], ['Files', 'folder', '/files']],
   [['Documents', 'book-open', '/documents']],
-  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
-  [['Approvals', 'shield-check'], ['Rules', 'sliders-horizontal'], ['Audit', 'scroll-text'], ['Memory', 'brain', '/memory']],
+  [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell-ring', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow'], ['Assistants', 'bot', '/assistants']],
+  [['Approvals', 'shield-check', '/approvals'], ['Rules', 'sliders-horizontal', '/rules'], ['Audit', 'scroll-text', '/audit'],
+    ['Privacy & data', 'shield', '/privacy'], ['Memory', 'brain', '/memory']],
   [['Usage & cost', 'coins', '/usage'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
 ]
 
@@ -48,6 +50,8 @@ const searchItems = [
 
 export function AppShell({ connection, onForget }: { connection: Connection; onForget: () => void }) {
   const health = api.useHealthQuery(connection, { pollingInterval: 5000 })
+  const approvals = safetyApi.useApprovalsQuery(connection, { pollingInterval: 12000 })
+  const pendingApprovals = approvals.data?.filter(({ status }) => status === 'pending' || status === 'approved').length ?? 0
   const settings = api.useSettingsQuery(connection)
   const dispatch = useAppDispatch()
   const timeout = settings.data?.find(({ key }) => key === 'request_timeout_seconds')?.active_value
@@ -110,6 +114,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
         <button className={styles.search} onClick={() => setSearchOpen(true)}><Icon name="search" />Ask or search <kbd>Ctrl K</kbd></button>
         <div className={styles.statusGroup}>
           <PendingReviewsButton />
+          {pendingApprovals > 0 && <NavLink className={styles.cost} to="/approvals">{pendingApprovals} approvals</NavLink>}
           <span className={`${styles.status} ${health.isError ? (tokenRejected ? styles.warning : styles.error) : health.data ? styles.success : ''}`}>
             {health.isError ? tokenRejected ? 'Token rejected' : 'Backend not reachable' : !health.data ? 'Connecting…' : `Connected · ${host}`}
           </span>
@@ -124,7 +129,7 @@ export function AppShell({ connection, onForget }: { connection: Connection; onF
             <strong>The LLM key is missing.</strong> Add your key to the backend environment file and restart Lumi.
             {showKeyHelp && <span className={styles.help}>Set OPENAI_API_KEY or ANTHROPIC_API_KEY in the project’s .env file.</span>}
           </Banner>}
-        {health.data?.dry_run && <Banner tone="assist"><strong>Dry run is on.</strong> Actions are previewed before they change anything.</Banner>}
+        {health.data?.dry_run && <Banner tone="assist" action={<Link to="/approvals">Dry-run controls</Link>}><strong>Dry run is on.</strong> Assistant writes show a preview.</Banner>}
       </div>
       <main id="main-content" tabIndex={-1} className={styles.content}>
         <Suspense fallback={<p className={styles.loading} role="status">Loading page…</p>}><Outlet /></Suspense>

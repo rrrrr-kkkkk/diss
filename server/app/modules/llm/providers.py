@@ -174,9 +174,9 @@ class ProviderClient:
             if not isinstance(entries, list) or not any(isinstance(item, dict) and item.get("id") == model for item in entries):
                 raise error
 
-    async def generate(self, provider, model, system, user, timeout):
+    async def generate(self, provider, model, system, user, timeout, output_limit=None):
         if provider == "compatible" and self.details(provider)[2]:
-            worker = asyncio.create_task(asyncio.to_thread(self.compatible_completion, model, system, user, timeout))
+            worker = asyncio.create_task(asyncio.to_thread(self.compatible_completion, model, system, user, timeout, output_limit))
             try:
                 return await asyncio.shield(worker)
             except asyncio.CancelledError:
@@ -195,6 +195,11 @@ class ProviderClient:
             token_limit = "max_completion_tokens" if provider == "openai" else "max_tokens"
             body = {"model": model, token_limit: 2400,
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        if output_limit is not None:
+            if provider == "gemini":
+                body["generationConfig"]["maxOutputTokens"] = output_limit
+            else:
+                body["max_completion_tokens" if provider == "openai" else "max_tokens"] = output_limit
         url, headers = self.target(provider, suffix)
         try:
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=self.use_environment(provider), transport=self.transport,
@@ -224,7 +229,7 @@ class ProviderClient:
         except (AttributeError, KeyError, IndexError, TypeError, ValueError):
             raise ProviderFailure("invalid_output") from None
 
-    def compatible_completion(self, model, system, user, timeout):
+    def compatible_completion(self, model, system, user, timeout, output_limit=None):
         from app.modules.llm.sdk import chat_completion
 
         _, url, key, configured = self.details("compatible")
@@ -232,4 +237,4 @@ class ProviderClient:
             raise ProviderFailure("auth")
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": user})
-        return chat_completion(self, url, key, model, messages, timeout)
+        return chat_completion(self, url, key, model, messages, timeout, output_limit)

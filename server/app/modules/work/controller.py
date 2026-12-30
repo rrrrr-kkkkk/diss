@@ -24,11 +24,15 @@ def queue_state(request: Request, body: QueueState):
 
 @router.get("/events", response_class=StreamingResponse)
 async def progress(request: Request):
-    work = request.app.state.work
+    state = request.app.state
+    work = state.work
+    session = state.session_key
 
     async def events():
         previous = None
         for tick in range(120):
+            if state.maintenance or state.session_key != session:
+                return
             result = await asyncio.to_thread(work.snapshot, previous)
             if result is not None:
                 previous = result["sequence"]

@@ -7,7 +7,7 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 from app.modules.llm.providers import ModelOutput, ProviderFailure, connection_failure, token_count
 
 
-def chat_completion(provider, url, key, model, messages, timeout):
+def chat_completion(provider, url, key, model, messages, timeout, output_limit=None):
     try:
         with ExitStack() as resources:
             options = {}
@@ -20,7 +20,8 @@ def chat_completion(provider, url, key, model, messages, timeout):
                 ))
             # Use SDK defaults when no custom transport is requested, just like the quickstart.
             client = resources.enter_context(OpenAI(api_key=key, base_url=url, timeout=timeout, max_retries=0, **options))
-            result = client.chat.completions.create(model=model, messages=messages)
+            limits = {"max_tokens": output_limit} if output_limit is not None else {}
+            result = client.chat.completions.create(model=model, messages=messages, **limits)
     except APITimeoutError:
         raise ProviderFailure("timeout") from None
     except APIStatusError as error:

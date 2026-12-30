@@ -31,6 +31,8 @@ from app.modules.records.repository import RecordError, RecordRepository
 from app.modules.records.schema import RecordView
 from app.modules.settings.controller import router as settings_router
 from app.modules.settings.service import SettingsService
+from app.modules.safety.controller import router as safety_router
+from app.modules.safety.service import SafetyService
 from app.modules.work.controller import router as work_router
 from app.modules.work.runner import WorkRunner
 from app.modules.work.service import WorkService
@@ -62,17 +64,26 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
                                             app.state.settings, app.state.profile, transport=model_transport)
                 app.state.agents = AgentService(app.state.work, app.state.gateway)
                 app.state.gateway.memory = app.state.agents
+                app.state.safety = SafetyService(app.state.work, app.state.settings, data_path(active["data_folder"], ".audit-key"))
+                app.state.gateway.safety = app.state.safety
+                app.state.knowledge.safety = app.state.safety
+                app.state.maintenance = False
+                app.state.active_requests = 0
                 app.state.llm_key_configured = any(provider["configured"] for provider in app.state.gateway.providers.catalog())
                 await asyncio.to_thread(app.state.work.recover_interrupted)
-                closing = asyncio.Event()
-                worker = asyncio.create_task(WorkRunner(
-                    app.state.work, app.state.gateway, app.state.knowledge, AssistantWorkflow(app.state.agents),
-                ).run(closing))
+                def start_worker():
+                    app.state.worker_closing = asyncio.Event()
+                    app.state.worker = asyncio.create_task(WorkRunner(
+                        app.state.work, app.state.gateway, app.state.knowledge, AssistantWorkflow(app.state.agents),
+                    ).run(app.state.worker_closing))
+
+                app.state.start_worker = start_worker
+                start_worker()
                 try:
                     yield
                 finally:
-                    closing.set()
-                    await worker
+                    app.state.worker_closing.set()
+                    await app.state.worker
             finally:
                 app.state.observer.close()
         finally:
@@ -85,7 +96,17 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
 
     @app.middleware("http")
     async def observe(request, call_next):
-        return await request.app.state.observer.record_request(request, call_next)
+        state = request.app.state
+        if state.maintenance:
+            return JSONResponse(status_code=503, content={"detail": "Workspace maintenance is in progress."})
+        state.active_requests += 1
+        try:
+            response = await state.observer.record_request(request, call_next)
+            if request.url.path.startswith("/api/"):
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        finally:
+            state.active_requests -= 1
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError):
@@ -108,6 +129,7 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
     app.include_router(files_router)
     app.include_router(knowledge_router)
     app.include_router(agents_router)
+    app.include_router(safety_router)
     app.include_router(work_router)
     app.include_router(llm_router)
     app.include_router(connection_router)

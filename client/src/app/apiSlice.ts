@@ -43,7 +43,8 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
   const { requestTimeout } = (api.getState() as { global: { requestTimeout: number } }).global
   const payload = values ? { values } : body
   const deadline = AbortSignal.timeout(
-    path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000
+    path === '/api/v1/safety/erase' || path === '/api/v1/safety/export' ? 180_000
+      : path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000
       : (requestTimeout + (path === '/api/v1/knowledge/ask' ? 3 : 0)) * 1000,
   )
   try {
@@ -86,7 +87,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
 export const api = createApi({
   baseQuery: localQuery,
   serializeQueryArgs: ({ endpointName, queryArgs }) => `${endpointName}:${(queryArgs as Connection).origin}`,
-  tagTypes: ['Settings', 'Health', 'Records', 'History', 'Calendar', 'Folders', 'Models', 'ModelReply', 'Usage', 'ChatHistory'],
+  tagTypes: ['Settings', 'Health', 'Records', 'History', 'Calendar', 'Folders', 'Models', 'ModelReply', 'Usage', 'ChatHistory', 'Approvals', 'SafetyRules'],
   endpoints: (build) => ({
     health: build.query<z.infer<typeof healthSchema>, Connection>({
       query: (connection) => ({ path: '/api/health', connection }),

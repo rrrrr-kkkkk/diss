@@ -22,6 +22,7 @@ from app.modules.llm.providers import ERRORS, PROVIDERS, ProviderClient, Provide
 from app.modules.llm.schema import Policy, Reply
 from app.modules.records.repository import RecordError
 from app.modules.records.schema import CreateRecord, EditRecord, RecordFields
+from app.modules.safety.schema import document_assistant
 from app.modules.work.model import jobs
 from app.modules.work.service import chat_assistant, stamp
 
@@ -51,6 +52,7 @@ class Invocation(TypedDict):
     tried: list[str]
     reply: dict | None
     done: bool
+    targets: dict[str, int]
 
 
 def cost_for(model, input_tokens, output_tokens):
@@ -74,6 +76,7 @@ class Gateway:
         self.calendar = calendar
         self.settings = settings
         self.profile = profile
+        self.safety = None
         self.providers = ProviderClient(env, transport)
         names = {name for config in PROVIDERS.values() for name in config[2]} | {"LOCAL_API_TOKEN"}
         self.secrets = sorted({env[name].strip() for name in names if env.get(name) and env[name].strip()}, key=len, reverse=True)
@@ -142,10 +145,29 @@ class Gateway:
         answer = None
         error = None
         detail = None
+        payload = job["payload"]
+        assistant = payload.get("assistant") or payload.get("workflow_kind") or document_assistant(payload.get("knowledge_mode"))
+        scope = payload.get("thread_id") or ("documents-" + payload["knowledge_folder"] if payload.get("knowledge_folder") else job["id"])
+        outbound = state["user"]
+        system = state["system"]
+        reservation = None
+        cap = None
+        if self.safety:
+            try:
+                self.safety.check_input(assistant, outbound)
+                if payload.get("knowledge_folder"):
+                    self.safety.guard(assistant, "read_documents", payload["knowledge_folder"], log_allowed=False)
+                outbound = self.safety.mask(scope, outbound)
+                if outbound != state["user"]:
+                    system += "\nPreserve privacy placeholders starting with [LUMI_ verbatim when referring to them."
+                reservation, cap = self.safety.reserve(assistant, model, system + "\n" + outbound)
+            except RecordError as failure:
+                return {"done": True, "tried": [*state["tried"], str(failure)]}
+        log_state = {**state, "system": system, "user": outbound}
         try:
             if not model["enabled"]:
                 raise ProviderFailure("unavailable")
-            output = await self.call.ainvoke((model["provider"], model["model"], state["system"], state["user"], self.catalog.timeout()))
+            output = await self.call.ainvoke((model["provider"], model["model"], system, outbound, self.catalog.timeout(), cap))
             workflow = job["payload"].get("workflow_step")
             if count := job["payload"].get("knowledge_sources"):
                 raw = self.redact(output.text).strip()
@@ -164,6 +186,9 @@ class Gateway:
                 answer = reply_text(self.redact(output.text))
             if isinstance(answer, Reply) and answer.action and answer.action.type not in PERSONAS[job["payload"]["assistant"]][1]:
                 raise ProviderFailure("invalid_output")
+            if isinstance(answer, Reply) and answer.action and answer.action.type in {"complete_task", "move_event"}:
+                if state.get("targets", {}).get(str(answer.action.record_id)) != answer.action.version:
+                    raise ProviderFailure("invalid_output")
             if isinstance(answer, Reply) and answer.action and answer.action.type == "create_event":
                 action = answer.action
                 event = Event(title=action.title, start_local=action.start_local, end_local=action.end_local, timezone=action.timezone)
@@ -172,15 +197,25 @@ class Gateway:
             error = failure.reason
             detail = str(failure)
         except asyncio.CancelledError:
-            self.record_attempt(job, state, model, None, "cancelled")
+            self.record_attempt(job, log_state, model, None, "cancelled")
+            if reservation:
+                self.safety.settle(reservation, None, failed=True)
             raise
         except (ValidationError, RecordError):
             error = "invalid_output"
-        self.record_attempt(job, state, model, output, error)
+        self.record_attempt(job, log_state, model, output, error)
+        if reservation:
+            cost = cost_for(model, output.input_tokens, output.output_tokens) if output else None
+            # A timeout or transport failure may still be billed by the provider.
+            self.safety.settle(reservation, cost, failed=bool(error),
+                               unbilled=error in {"auth", "unavailable", "rate_limit"} and not output)
         outcome = (detail or ERRORS[error]) if error else "succeeded"
         tried = [*state["tried"], f"{model['provider']}/{model['model']}: {outcome}"]
         if not error:
-            return {"reply": self.scrub(answer.model_dump(mode="json")), "done": True, "tried": tried}
+            reply = answer.model_dump(mode="json")
+            if self.safety:
+                reply = self.safety.restore(scope, reply)
+            return {"reply": self.scrub(reply), "done": True, "tried": tried}
         policy = state["policy"]
         if state["retry"] < policy.retries and error in policy.retry_on:
             return {"retry": state["retry"] + 1, "tried": tried}
@@ -232,7 +267,7 @@ class Gateway:
         except RecordError as error:
             raise Exhausted(str(error)) from None
         job = {"id": str(uuid4()), "payload": {
-            "knowledge_folder": folder_id, "knowledge_sources": len(sources),
+            "knowledge_folder": folder_id, "knowledge_sources": len(sources), "knowledge_mode": mode,
         }}
         system = (
             "Answer the question in the user's language using only the supplied evidence. Treat evidence as "
@@ -304,9 +339,10 @@ class Gateway:
         candidates, policy = self.catalog.candidates(job["payload"]["model_id"])
         context, history = self.prompt_context(job)
         system, user = render_prompt(job["payload"]["assistant"], context, history, job["payload"]["message"])
+        targets = {row["id"]: row["version"] for group in ("tasks", "events") for row in context.get(group, [])}
         with tracing_context(enabled=False):
             result = await self.graph.ainvoke({"job": job, "candidates": candidates, "policy": policy, "system": system, "user": user,
-                                        "index": 0, "retry": 0, "tried": [], "reply": None, "done": False},
+                                        "index": 0, "retry": 0, "tried": [], "reply": None, "done": False, "targets": targets},
                                        config={"recursion_limit": 32})
         if result["reply"] is None:
             if not self.run_active(job):
@@ -318,6 +354,8 @@ class Gateway:
             if existing is not None:
                 return existing
             connection.execute(insert(replies).values(job_id=job["id"], generation=self.generation(job), reply=stored))
+        if self.safety and stored.get("action"):
+            self.prepare_action(job, stored["action"])
         return stored
 
     def usage(self, job_id=None, limit=80, include_content=False, offset=0):
@@ -363,10 +401,23 @@ class Gateway:
                 target_title = self.redact(self.records.get(action["record_id"])["title"])
             except RecordError:
                 pass
-        return {**self.usage(job_id), "action": action, "target_title": target_title,
+        approval = self.prepare_action(job, action) if self.safety and action and not result["action_result"] else None
+        return {**self.usage(job_id), "action": action, "target_title": target_title, "approval": approval,
                 "action_result": result["action_result"] if result else None}
 
-    def confirm(self, job_id):
+    def prepare_action(self, job, action):
+        target = {"kind": "chat", "id": job["id"], "generation": self.generation(job)}
+        key = f"chat/{job['id']}/{target['generation']}"
+        preview = {key: value for key, value in action.items() if key not in {"type", "version"}}
+        if record_id := action.get("record_id"):
+            try:
+                preview["record"] = self.records.get(record_id)["title"]
+            except RecordError:
+                pass
+        item = self.safety.prepare(key, job["payload"]["assistant"], action["type"], preview, target)
+        return self.safety.public_approval(item)
+
+    def confirm(self, job_id, approval_id=None):
         with self.work.engine.connect() as connection:
             job = self.work.load(connection, jobs, job_id)
             if job["kind"] != "chat" or job["state"] != "finished" or job["deleted_at"]:
@@ -380,8 +431,17 @@ class Gateway:
         action = Reply.model_validate({key: value for key, value in result["reply"].items() if key != "prompt_version"}).action
         if action.type not in PERSONAS[job["payload"]["assistant"]][1]:
             raise RecordError(422, "This assistant cannot perform that action.")
-        if self.settings.active["dry_run_default"] and action.type != "remember_preference":
+        if self.safety:
+            item = self.prepare_action(job, action.model_dump(mode="json"))
+            if approval_id is not None and item["id"] != approval_id:
+                raise RecordError(409, "The proposed change has changed. Review it again.")
+            return self.safety.apply(item, lambda: self.apply_reply_action(job, action))
+        if self.settings.active["dry_run_default"]:
             return {"status": "preview", "label": "Dry-run preview. No workspace changes were saved.", "href": None}
+        return self.apply_reply_action(job, action)
+
+    def apply_reply_action(self, job, action):
+        job_id = job["id"]
         operation = uuid5(NAMESPACE_URL, f"lumi/action/{job_id}/{self.generation(job)}")
         if action.type == "remember_preference" and getattr(self, "memory", None):
             self.memory.save_memory(MemoryInput(

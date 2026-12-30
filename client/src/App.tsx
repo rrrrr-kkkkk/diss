@@ -14,6 +14,10 @@ const ModelsPage = lazy(() => import('./pages/ModelsPage/ModelsPage').then(({ Mo
 const AssistantsPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ AssistantsPage }) => ({ default: AssistantsPage })))
 const RunsPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ RunsPage }) => ({ default: RunsPage })))
 const MemoryPage = lazy(() => import('./pages/AgentPages/AgentPages').then(({ MemoryPage }) => ({ default: MemoryPage })))
+const ApprovalsPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ ApprovalsPage }) => ({ default: ApprovalsPage })))
+const RulesPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ RulesPage }) => ({ default: RulesPage })))
+const AuditPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ AuditPage }) => ({ default: AuditPage })))
+const PrivacyPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ PrivacyPage }) => ({ default: PrivacyPage })))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage/DocumentsPage').then(({ DocumentsPage }) => ({ default: DocumentsPage })))
 const UsagePage = lazy(() => import('./pages/UsagePage/UsagePage').then(({ UsagePage }) => ({ default: UsagePage })))
 const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').then(({ AppShell }) => ({ default: AppShell })))
@@ -72,6 +76,26 @@ export function App() {
   }, [dispatch, navigate])
 
   useEffect(() => {
+    const listen = (event: StorageEvent) => {
+      if (event.key === 'lumi.erased' && connection && event.newValue?.startsWith(connection.origin + '|')) forget()
+    }
+    window.addEventListener('storage', listen)
+    return () => window.removeEventListener('storage', listen)
+  }, [connection, forget])
+
+  function erased() {
+    if (!connection) return
+    try {
+      for (const name of Object.keys(localStorage)) {
+        if (name.startsWith(`lumi.draft.${connection.origin}.`)) localStorage.removeItem(name)
+      }
+      localStorage.setItem('lumi.erased', `${connection.origin}|${Date.now()}`)
+    } finally {
+      forget()
+    }
+  }
+
+  useEffect(() => {
     if (!connection) return
     if (session.isSuccess) setVerified(true)
     if (session.error && 'kind' in session.error && session.error.kind === 'token') {
@@ -104,6 +128,10 @@ export function App() {
       <Route path="/assistants" element={<AssistantsPage connection={connection} />} />
       <Route path="/runs" element={<RunsPage connection={connection} />} />
       <Route path="/memory" element={<MemoryPage connection={connection} />} />
+      <Route path="/approvals" element={<ApprovalsPage connection={connection} />} />
+      <Route path="/rules" element={<RulesPage connection={connection} />} />
+      <Route path="/audit" element={<AuditPage connection={connection} />} />
+      <Route path="/privacy" element={<PrivacyPage connection={connection} onErased={erased} />} />
       <Route path="/models" element={<ModelsPage connection={connection} />} />
       <Route path="/documents" element={<DocumentsPage connection={connection} />} />
       <Route path="/usage" element={<UsagePage connection={connection} />} />

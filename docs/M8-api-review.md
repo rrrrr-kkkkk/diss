@@ -1,0 +1,12 @@
+# M8 local API exposure review
+
+| Surface | Control and verification |
+| --- | --- |
+| Session and browser access | The backend defaults to loopback. Protected routes require an expiring bearer session and reject missing tokens. Browser origin restrictions reduce cross-origin exposure. Host OS users who can access files or local process credentials are outside this boundary. |
+| Documents and folders | File access starts with a current M3 grant and uses the existing path validation. M8 can narrow the grant by assistant, and folder checks run again before model delivery and while indexing. Source text that matches a known instruction pattern is blocked and logged by reason. |
+| Model output and workspace mutations | Output is schema-validated. We match task and event targets to the IDs and versions sent to the model, use separate assistant permissions, show a local approval, and recheck policy before writing. Expired, denied and dry-run approvals cannot apply the write. Checkpoint and receipt behavior limits duplicates on retry. |
+| Private provider text and usage | Emails, supported phone and reference patterns, some names and addresses, and user-specified terms are substituted before model requests. Local restoration uses scoped mappings. Pattern detection has false positives and omissions. Use private terms for important known values. Spending limits use configured model prices, a local estimate and reported usage. Provider billing and price overrides require independent verification. |
+| Audit integrity | Signed entries are checked in order against the saved head. Verification detects changed entries, missing entries and a mismatched head. The local key is separate from the database. This does not protect against a host administrator replacing both files. |
+| Export and erase | Export is token-protected and contains private data. Erasure requires the typed phrase, drains local writers, clears the current database, compacts it, truncates an active write-ahead log, removes app-owned rotated logs and resets the local session. SQLite-level verification does not establish that underlying disk snapshots, copies on other devices, backups outside this workspace, or remote provider data have been erased. |
+
+The current model request surface uses text completion without provider-side tools. A guard match is a conservative detection signal. Approval, permission checks and the absence of arbitrary execution primitives provide independent boundaries when pattern detection misses malicious input.

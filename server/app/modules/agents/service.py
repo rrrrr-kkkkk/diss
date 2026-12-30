@@ -41,6 +41,8 @@ class AgentService:
         self.gateway = gateway
 
     def queue(self, request, parent_id=None):
+        if not parent_id and self.gateway.safety:
+            self.gateway.safety.check_input(request.kind, request.input)
         run_id = str(request.operation_id)
         with self.work.write() as connection:
             parent = self.work.load(connection, runs, parent_id) if parent_id else None
@@ -142,11 +144,12 @@ class AgentService:
             .outerjoin(records, commitments.c.task_id == records.c.id)
             .where(commitments.c.id == str(key))).mappings().first()
 
-    def add_task(self, run_id, index):
+    def add_task(self, run_id, index, *, preview=False, approval_id=None):
         run = self.detail(run_id)
         if run["kind"] != "meeting" or run["job"]["state"] != "finished" or index >= len(run["commitments"]):
             raise RecordError(409, "Choose a commitment from a completed meeting.")
-        if self.gateway.settings.active["dry_run_default"]:
+        safety = self.gateway.safety
+        if not safety and self.gateway.settings.active["dry_run_default"]:
             raise RecordError(409, "Dry run is enabled. No task was created.")
         action = run["commitments"][index]
         if action["task_id"]:
@@ -158,6 +161,20 @@ class AgentService:
             return {"id": previous["id"]}
         previous_id = previous["task_id"] if previous else None
         operation = uuid5(key, f"replace/{previous_id}") if previous_id else key
+        if safety:
+            item = safety.prepare(
+                f"meeting/{operation}", "meeting", "create_task",
+                {field: action[field] for field in ("title", "owner", "due", "evidence")},
+                {"kind": "meeting", "id": run_id, "index": index},
+            )
+            if preview:
+                return safety.public_approval(item)
+            if approval_id is not None and approval_id != item["id"]:
+                raise RecordError(409, "The proposed task has changed. Review it again.")
+            return safety.apply(item, lambda: self.save_task(run_id, index, run, action, key, operation, previous_id))
+        return self.save_task(run_id, index, run, action, key, operation, previous_id)
+
+    def save_task(self, run_id, index, run, action, key, operation, previous_id):
         owner = action["owner"]
         notes = f"Meeting: {run['title']}\n\nTranscript excerpt:\n{action['evidence']}"
         request = CreateRecord(kind="task", operation_id=operation, fields=RecordFields(

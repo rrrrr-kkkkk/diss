@@ -1,0 +1,50 @@
+.page { display: grid; gap: 14px; padding: 18px; min-width: 0; }
+.page h1, .page h2, .dialog h2 { margin: 0; }
+.page h2, .dialog h2 { font-size: 1.1rem; }
+.page p, .dialog p { margin: 0; overflow-wrap: anywhere; }
+.header, .actions, .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.header, .row { justify-content: space-between; }
+.stack, .card { display: grid; gap: 10px; min-width: 0; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 13px; }
+.card, .dialog {
+  color: var(--text); background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+}
+.card label:has(> :is(select, textarea, input:not([type='checkbox']))),
+.dialog label:has(> input) { display: grid; gap: 5px; min-width: 0; }
+.page :where(button, select, textarea, input:not([type='checkbox'])),
+.dialog :where(button, input) { font: inherit; min-height: 33px; min-width: 0; border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 5px 9px; color: var(--text); background: var(--bg-surface); }
+.page button:not(:disabled), .dialog button:not(:disabled) { cursor: pointer; }
+.page .primary, .dialog .primary { color: white; background: var(--teal-700); border-color: transparent; }
+.page .danger, .dialog .danger { color: white; background: #9c2635; border-color: transparent; }
+.page button:disabled, .dialog button:disabled { opacity: .55; }
+.actionsGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.card fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 7px; }
+.card fieldset label { display: block; margin: 5px 0; overflow-wrap: anywhere; }
+.row { border-top: 1px solid var(--border); padding: 8px 0; overflow-wrap: anywhere; }
+.row small { display: block; color: var(--text-2); }
+.toggle { display: grid; gap: 4px; }
+.dialog { width: min(490px, calc(100vw - 24px)); max-height: 85vh; overflow: auto; }
+.dialog::backdrop { background: #101a25a0; }
+.dialog:modal { display: grid; gap: 10px; }
+.reviewInfo, .dryPreview { display: grid; gap: 5px; padding: 9px; border-radius: 7px; background: var(--bg-sunken); }
+.dryPreview { background: var(--assist-bg); color: var(--assist-text); }
+.reviewInfo p strong { display: block; }
+.badge { width: max-content; border-radius: 999px; background: var(--bg-sunken); color: var(--text-2); padding: 3px 8px; font-size: .8rem; }
+.badge:is([data-decision='deny'], [data-decision='denied'], [data-decision='failed']) { background: var(--error-bg); color: var(--error-text); }
+.badge:is([data-decision='pending'], [data-decision='expired'], [data-decision='approval']) { background: var(--warning-bg); color: var(--warning-text); }
+.badge:is([data-decision='applied'], [data-decision='allow'], [data-decision='finished']) { background: var(--success-bg); color: var(--success-text); }
+.overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.overview div { padding: 7px; border-radius: 6px; background: var(--bg-sunken); }
+.overview dt { font-size: .8rem; color: var(--text-2); }
+.overview dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.preview { display: grid; gap: 6px; margin: 0; }
+.preview div { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr); gap: 6px; }
+.preview dt { color: var(--text-2); text-transform: capitalize; }
+.preview dd { margin: 0; overflow-wrap: anywhere; }
+.scroll { overflow: auto; }
+.scroll table { width: 100%; min-width: 580px; border-collapse: collapse; text-align: left; }
+.scroll :is(td, th) { padding: 8px; border-bottom: 1px solid var(--border); }
+.scroll .privateTable { min-width: 0; table-layout: fixed; font-size: .8rem; overflow-wrap: anywhere; }
+.privateTable :is(td, th):first-child { width: 20%; }
+@media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } }

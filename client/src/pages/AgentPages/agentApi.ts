@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { api } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 import { jobSchema } from '../../features/work/workApi'
+import { approvalSchema } from '../../features/safety/safetyApi'
 
 const kind = z.enum(['meeting', 'presentation', 'email'])
 const id = z.object({ id: z.string() })
@@ -51,6 +52,7 @@ export const agentApi = api.injectEndpoints({
       query: (connection) => ({ connection, path: '/api/v1/assistants/runs', schema: z.array(summary) }),
     }),
     assistantRun: build.query<AssistantRun, RunKey>({
+      serializeQueryArgs: ({ queryArgs }) => ({ origin: queryArgs.connection.origin, id: queryArgs.id }),
       query: ({ connection, id }) => ({ connection, path: `/api/v1/assistants/runs/${id}`, schema: run }),
     }),
     startAssistant: build.mutation<z.infer<typeof id>, Start>({
@@ -66,6 +68,13 @@ export const agentApi = api.injectEndpoints({
         connection, path: `/api/v1/assistants/runs/${runId}/commitments/${index}`, method: 'POST', schema: id,
       }),
       invalidatesTags: (result) => result ? ['Records'] : [],
+    }),
+    previewCommitment: build.mutation<z.infer<typeof approvalSchema> | z.infer<typeof id>, RunKey & { index: number }>({
+      query: ({ connection, id: runId, index }) => ({
+        connection, path: `/api/v1/assistants/runs/${runId}/commitments/${index}/preview`, method: 'POST',
+        schema: z.union([approvalSchema, id]),
+      }),
+      invalidatesTags: ['Approvals'],
     }),
     meetingTrends: build.query<z.infer<typeof trends>, Connection>({
       query: (connection) => ({ connection, path: '/api/v1/assistants/trends', schema: trends }),

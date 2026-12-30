@@ -49,6 +49,7 @@ test('registers a compatible model and confirms a structured assistant action', 
   const proposed = reply.getByRole('region', { name: 'Proposed change' })
   await expect(proposed).toContainText('Review client invoice')
   await proposed.getByRole('button', { name: 'Confirm change' }).click()
+  await page.getByRole('dialog', { name: 'Review proposed change' }).getByRole('button', { name: 'Approve' }).click()
   const applied = reply.getByRole('region', { name: 'Applied change' })
   await expect(applied).toContainText('Task created: Review client invoice')
   await expect(reply).toContainText('0.00021')

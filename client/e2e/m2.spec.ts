@@ -42,7 +42,7 @@ test('uses the live M2 backend for retries, search, history, conflict resolution
     await expect.poll(async () => {
       if (child.exitCode !== null) throw new Error(serverLog)
       try { return (await request.get(`${backend}/docs`, { timeout: 1000 })).status() } catch { return 0 }
-    }, { timeout: 10_000 }).toBe(200)
+    }, { timeout: 25_000 }).toBe(200)
     await page.goto('/')
     await page.getByLabel('Backend address').fill(backend)
     await page.getByLabel('Access token').fill(token)

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { api } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
+import { approvalSchema } from '../safety/safetyApi'
 
 export const assistants = ['general', 'personal', 'calendar', 'task'] as const
 export type Assistant = typeof assistants[number]
@@ -29,7 +30,7 @@ const usage = z.object({
   attempts: z.array(attempt), total_usd: z.string(), today_usd: z.string(), unknown_cost_attempts: z.number(),
   failed_attempts: z.number(), daily_usd: z.array(z.object({ date: z.string(), cost: z.string() })),
 })
-const allowedHref = /^\/(?:tasks\?id=[\da-f-]{36}|calendar\?date=\d{4}-\d{2}-\d{2})$/i
+const allowedHref = /^\/(?:tasks\?id=[\da-f-]{36}|calendar\?date=\d{4}-\d{2}-\d{2}|memory)$/i
 const result = z.object({ status: z.enum(['applied', 'preview']), label: z.string(), href: z.string().regex(allowedHref).nullable() })
 const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('create_task'), title: z.string(), due: z.string().nullable(), body: z.string() }),
@@ -38,7 +39,10 @@ const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move_event'), record_id: z.string(), occurrence: z.string(), scope: z.string(), start_local: z.string(), end_local: z.string() }),
   z.object({ type: z.literal('remember_preference'), preference: z.string() }),
 ])
-const reply = usage.extend({ action: action.nullable(), action_result: result.nullable(), target_title: z.string().nullable() })
+const reply = usage.extend({
+  action: action.nullable(), action_result: result.nullable(), target_title: z.string().nullable(),
+  approval: approvalSchema.nullable().optional(),
+})
 
 export type Model = z.infer<typeof model>
 export type ModelFields = Omit<Model, 'id' | 'configured' | 'version'>

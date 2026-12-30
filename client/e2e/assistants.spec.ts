@@ -35,6 +35,7 @@ test('opens the reminder bell, runs and compares a meeting, and manages memory',
   await page.getByRole('button', { name: 'Start run' }).click()
   await expect(page.getByRole('button', { name: 'Add to Tasks' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Add to Tasks' }).click()
+  await page.getByRole('dialog', { name: 'Review proposed change' }).getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByRole('link', { name: 'Open task · open' })).toBeVisible()
   await page.getByRole('link', { name: 'Open task · open' }).click()
   await expect(page.getByRole('textbox', { name: 'Owner', exact: true })).toHaveValue('Asha')
@@ -59,6 +60,7 @@ test('opens the reminder bell, runs and compares a meeting, and manages memory',
   await expect(page.getByText('Previous task moved to Trash.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open task · trashed' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add to Tasks' }).click()
+  await page.getByRole('dialog', { name: 'Review proposed change' }).getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByRole('link', { name: 'Open task · open' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Memory', exact: true }).click()

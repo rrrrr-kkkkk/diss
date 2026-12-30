@@ -44,3 +44,16 @@ class Observability:
     def close(self):
         for handler in self.logger.handlers:
             handler.close()
+
+    def erase_logs(self):
+        from pathlib import Path
+
+        for handler in self.logger.handlers:
+            if not isinstance(handler, RotatingFileHandler):
+                continue
+            with handler.lock:
+                handler.close()
+                base = Path(handler.baseFilename)
+                for index in range(1, handler.backupCount + 1):
+                    base.with_name(f"{base.name}.{index}").unlink(missing_ok=True)
+                base.unlink(missing_ok=True)
