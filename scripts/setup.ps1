@@ -69,6 +69,8 @@ access_token(environment())
     }
     Invoke-LumiSetupCommand $virtualPython @('-m', 'alembic', '-c', 'server/alembic.ini', 'upgrade', 'head')
     Invoke-LumiSetupCommand $virtualPython @('-m', 'alembic', '-c', 'server/alembic.ini', 'current')
+    (Get-FileHash -LiteralPath 'server/requirements.txt', 'server/constraints.txt', 'client/package-lock.json').Hash |
+        Set-Content -LiteralPath '.venv/.lumi-dependency-hashes'
     Write-Host 'Lumi setup complete. Run scripts/run.ps1 for Backend and Frontend in separate terminals.'
 } finally {
     Pop-Location

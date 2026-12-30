@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { message } from '../../app/apiSlice'
 import type { Connection } from '../../app/connection'
 import { useAppDispatch, useAppSelector } from '../../app/store'
 import { Banner } from '../../components/molecules/Banner/Banner'
+import { Pagination } from '../../components/molecules/Pagination/Pagination'
 import { serviceApi } from '../../features/m3/serviceApi'
 import { useWorkFeed } from '../../features/work/WorkFeed'
 import { isActive, JobBadge, localDate } from '../../features/work/WorkStatus'
@@ -15,7 +16,6 @@ import styles from './DocumentsPage.module.scss'
 export function DocumentsPage({ connection }: { connection: Connection }) {
   const { workspace } = useWorkFeed()
   const folders = serviceApi.useFoldersQuery(connection, { refetchOnMountOrArgChange: true })
-  const status = knowledgeApi.useKnowledgeStatusQuery(connection, { pollingInterval: 3000 })
   const [queue, queued] = knowledgeApi.useIndexKnowledgeMutation()
   const [ask] = knowledgeApi.useAskKnowledgeMutation()
   const [evaluate, evaluating] = knowledgeApi.useEvaluateKnowledgeMutation()
@@ -24,16 +24,28 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
   const { update, selectFolder, start, finish } = documentsSlice.actions
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [fileFilter, setFileFilter] = useState('')
+  const filter = useDeferredValue(fileFilter.trim())
+  const [fileLimit, setFileLimit] = useState(25)
+  const [fileOffset, setFileOffset] = useState(0)
+  const [evaluationOffset, setEvaluationOffset] = useState(0)
   const folder = folders.data?.find(({ id }) => id === selected) ?? folders.data?.[0]
   const reply = response?.folder === folder?.id ? response?.reply : undefined
-  const files = status.data?.files.filter(({ folder_id }) => folder_id === folder?.id) ?? []
   const jobs = (workspace?.jobs ?? []).filter((job) => !job.deleted_at && job.kind === 'knowledge' && job.payload.folder_id === folder?.id)
   const latest = [...jobs].sort((left, right) => right.updated_at.localeCompare(left.updated_at))[0]
   const busy = jobs.some(isActive)
+  const fileQuery = knowledgeApi.useIndexedFilesQuery({
+    connection, folder_id: folder?.id ?? '', q: filter, offset: fileOffset, limit: fileLimit,
+  }, { skip: !folder || tab !== 'Indexing & repair', pollingInterval: busy ? 3000 : 0, refetchOnMountOrArgChange: true })
+  const evaluationQuery = knowledgeApi.useEvaluationHistoryQuery({ connection, offset: evaluationOffset, limit: 10 },
+    { skip: tab !== 'Contradictions & quality', refetchOnMountOrArgChange: true })
+  const filePage = fileQuery.currentData
+  const evaluationPage = evaluationQuery.currentData
   const refreshedAt = latest?.state === 'finished' ? latest.updated_at : undefined
-  const { refetch } = status
+  const { refetch } = fileQuery
 
-  useEffect(() => { if (refreshedAt) void refetch() }, [refreshedAt, refetch])
+  useEffect(() => { if (refreshedAt && tab === 'Indexing & repair' && folder) void refetch() },
+    [refreshedAt, refetch, tab, folder])
 
   async function index(repair: boolean) {
     if (!folder) return
@@ -62,7 +74,8 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
     setError('')
     try {
       await evaluate(connection).unwrap()
-      await refetch()
+      if (evaluationOffset) setEvaluationOffset(0)
+      else await evaluationQuery.refetch()
     } catch (problem) { setError(message(problem, 'Could not run the benchmark.')) }
   }
 
@@ -77,6 +90,8 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
     <label className={styles.field}>Allowed folder
       <select value={folder?.id ?? ''} disabled={!folders.data?.length} onChange={(event) => {
         dispatch(selectFolder(event.target.value))
+        setFileOffset(0)
+        setFileFilter('')
         setNotice('')
         setError('')
       }}>
@@ -84,7 +99,8 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
         {folders.data?.map(({ id, path }) => <option key={id} value={id}>{path}</option>)}
       </select>
     </label>
-    {(error || askError || status.error || folders.error) && <Banner tone="error">{error || askError || message(status.error ?? folders.error, 'Could not load documents.')}</Banner>}
+    {(error || askError || fileQuery.error || evaluationQuery.error || folders.error) &&
+      <Banner tone="error">{error || askError || message(fileQuery.error ?? evaluationQuery.error ?? folders.error, 'Could not load documents.')}</Banner>}
     {!folder && folders.isSuccess && <p>Allow a folder in Files to start indexing.</p>}
     {tab === 'Indexing & repair' && <div className={styles.columns}>
       <section className={workspaceStyles.card}>
@@ -93,9 +109,21 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
           <button className={workspaceStyles.primary} disabled={!folder || busy || queued.isLoading} onClick={() => void index(false)}>Index folder</button>
           <button disabled={!folder || busy || queued.isLoading} onClick={() => void index(true)}>Repair index</button>
         </div>
-        {files.length ? <ul className={styles.list}>{files.map((item) => <li key={item.path}>
+        {folder && <div className={styles.actions}>
+          <label className={styles.field}>Search indexed files
+            <input type="search" maxLength={150} value={fileFilter} onChange={(event) => { setFileFilter(event.target.value); setFileOffset(0) }} />
+          </label>
+          <label className={styles.field}>Files per page
+            <select value={fileLimit} onChange={(event) => { setFileLimit(Number(event.target.value)); setFileOffset(0) }}>
+              {[10, 25, 50, 100].map((value) => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+        </div>}
+        {filePage?.items.length ? <ul className={styles.list}>{filePage.items.map((item) => <li key={item.path}>
           <strong>{item.path}</strong><span>{item.issue ?? 'Indexed'}</span>
-        </li>)}</ul> : <p className={workspaceStyles.muted}>{status.isLoading ? 'Loading index…' : 'No files indexed for this folder.'}</p>}
+        </li>)}</ul> : <p className={workspaceStyles.muted}>{fileQuery.isFetching ? 'Loading index…' : filter ? 'No indexed files match your search.' : 'No files indexed for this folder.'}</p>}
+        {fileQuery.data && <Pagination label="Indexed file pages" {...fileQuery.data} limit={fileLimit}
+          busy={!filePage || fileQuery.isFetching} onPage={setFileOffset} />}
       </section>
       <section className={workspaceStyles.card}>
         <h2>Last indexing run</h2>
@@ -158,11 +186,13 @@ export function DocumentsPage({ connection }: { connection: Connection }) {
         <h2>Retrieval quality</h2>
         <button disabled={evaluating.isLoading} onClick={() => void benchmark()}>{evaluating.isLoading ? 'Running…' : 'Run benchmark'}</button>
         <p className={workspaceStyles.muted}>Measures top-result accuracy and correct abstention on a built-in question set.</p>
-        {!!status.data?.evaluations.length && <ol className={styles.list}>
-          {status.data.evaluations.map((run, index) => <li key={`${run.created_at}-${index}`}>
+        {!!evaluationPage?.items.length && <ol className={styles.list}>
+          {evaluationPage.items.map((run) => <li key={run.id}>
             <time dateTime={run.created_at}>{localDate(run.created_at)}</time><strong>{run.score} / {run.total} correct</strong>
           </li>)}
         </ol>}
+        {evaluationQuery.data && <Pagination label="Retrieval benchmark pages" {...evaluationQuery.data} limit={10}
+          busy={!evaluationPage || evaluationQuery.isFetching} onPage={setEvaluationOffset} />}
       </section>
     </div>}
   </section>

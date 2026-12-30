@@ -44,6 +44,7 @@ const localQuery: BaseQueryFn<Call, unknown, ApiError> = async ({ path, connecti
   const payload = values ? { values } : body
   const deadline = AbortSignal.timeout(
     path === '/api/v1/safety/erase' || path === '/api/v1/safety/export' ? 180_000
+      : path === '/api/v1/monitoring/quality' && method === 'POST' ? 100_000
       : path.startsWith('/api/settings/folder-picker') ? 305_000 : path === '/api/health' || path === '/api/session' ? 8_000
       : (requestTimeout + (path === '/api/v1/knowledge/ask' ? 3 : 0)) * 1000,
   )

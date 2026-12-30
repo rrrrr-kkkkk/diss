@@ -4,10 +4,9 @@ import type { Connection } from '../../app/connection'
 import { jobSchema } from '../../features/work/workApi'
 
 const evaluation = z.object({ created_at: z.string(), score: z.number(), total: z.number() })
-const status = z.object({
-  files: z.array(z.object({ folder_id: z.string(), path: z.string(), issue: z.string().nullable() })),
-  evaluations: z.array(evaluation),
-})
+const file = z.object({ folder_id: z.string(), path: z.string(), issue: z.string().nullable() })
+const filePage = z.object({ items: z.array(file), total: z.number(), offset: z.number() })
+const evaluationPage = z.object({ items: z.array(evaluation.extend({ id: z.number() })), total: z.number(), offset: z.number() })
 const reply = z.object({
   answer: z.string(), method: z.string(), model: z.string().nullable(), model_notice: z.string().nullable(),
   sources: z.array(z.object({ folder_id: z.string(), path: z.string(), location: z.string(), text: z.string() })),
@@ -20,8 +19,15 @@ type FolderRequest = { connection: Connection; folder_id: string }
 
 export const knowledgeApi = api.injectEndpoints({
   endpoints: (build) => ({
-    knowledgeStatus: build.query<z.infer<typeof status>, Connection>({
-      query: (connection) => ({ connection, path: '/api/v1/knowledge', schema: status }),
+    indexedFiles: build.query<z.infer<typeof filePage>, FolderRequest & { offset: number; limit: number; q: string }>({
+      serializeQueryArgs: ({ queryArgs: { connection, ...page } }) => ({ origin: connection.origin, ...page }),
+      query: ({ connection, folder_id, ...filters }) => ({ connection, schema: filePage,
+        path: `/api/v1/knowledge/files/${folder_id}?${new URLSearchParams({ q: filters.q, offset: String(filters.offset), limit: String(filters.limit) })}` }),
+    }),
+    evaluationHistory: build.query<z.infer<typeof evaluationPage>, { connection: Connection; offset: number; limit: number }>({
+      serializeQueryArgs: ({ queryArgs: { connection, ...page } }) => ({ origin: connection.origin, ...page }),
+      query: ({ connection, offset, limit }) => ({ connection, schema: evaluationPage,
+        path: `/api/v1/knowledge/evaluations?offset=${offset}&limit=${limit}` }),
     }),
     indexKnowledge: build.mutation<z.infer<typeof jobSchema>, FolderRequest & { repair: boolean }>({
       query: ({ connection, ...body }) => ({ connection, path: '/api/v1/knowledge/index', method: 'POST', body, schema: jobSchema }),

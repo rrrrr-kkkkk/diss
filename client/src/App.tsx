@@ -22,6 +22,7 @@ const AuditPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ A
 const PrivacyPage = lazy(() => import('./pages/SafetyPages/SafetyPages').then(({ PrivacyPage }) => ({ default: PrivacyPage })))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage/DocumentsPage').then(({ DocumentsPage }) => ({ default: DocumentsPage })))
 const UsagePage = lazy(() => import('./pages/UsagePage/UsagePage').then(({ UsagePage }) => ({ default: UsagePage })))
+const MonitoringPage = lazy(() => import('./pages/MonitoringPage/MonitoringPage'))
 const AppShell = lazy(() => import('./components/organisms/AppShell/AppShell').then(({ AppShell }) => ({ default: AppShell })))
 const HomePage = lazy(() => import('./pages/HomePage/HomePage').then(({ HomePage }) => ({ default: HomePage })))
 const RecordsPage = lazy(() => import('./pages/RecordsPage/RecordsPage').then(({ RecordsPage }) => ({ default: RecordsPage })))
@@ -36,7 +37,7 @@ export function App() {
   const [connection, setConnection] = useState(loadConnection)
   const [verified, setVerified] = useState(false)
   const [reauth, setReauth] = useState(false)
-  const [origin, setOrigin] = useState(() => connection?.origin ?? '127.0.0.1:8000')
+  const [origin, setOrigin] = useState(() => connection?.origin ?? (import.meta.env.DEV ? '127.0.0.1:8000' : window.location.origin))
   const [connectedAt, setConnectedAt] = useState(() => Date.now())
   const theme = useAppSelector((state) => state.global.theme)
   const dispatch = useAppDispatch()
@@ -139,6 +140,7 @@ export function App() {
       <Route path="/models" element={<ModelsPage connection={connection} />} />
       <Route path="/documents" element={<DocumentsPage connection={connection} />} />
       <Route path="/usage" element={<UsagePage connection={connection} />} />
+      <Route path="/monitoring" element={<MonitoringPage connection={connection} />} />
       <Route path="/tasks" element={<RecordsPage key="task" kind="task" connection={connection} />} />
       <Route path="/notes" element={<RecordsPage key="note" kind="note" connection={connection} />} />
       <Route path="/calendar" element={<CalendarPage connection={connection} />} />

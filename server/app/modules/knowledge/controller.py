@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -27,6 +27,18 @@ class Question(BaseModel):
 @router.get("")
 def status(request: Request):
     return request.app.state.knowledge.status()
+
+
+@router.get("/files/{folder_id}")
+def indexed_files(request: Request, folder_id: UUID, q: str = Query("", max_length=150),
+                  offset: int = Query(0, ge=0, le=2_147_483_647), limit: int = Query(25, ge=1, le=100)):
+    return request.app.state.knowledge.file_page(str(folder_id), q.strip(), offset, limit)
+
+
+@router.get("/evaluations")
+def evaluation_history(request: Request, offset: int = Query(0, ge=0, le=2_147_483_647),
+                       limit: int = Query(10, ge=1, le=100)):
+    return request.app.state.knowledge.evaluation_page(offset, limit)
 
 
 @router.post("/index", status_code=202)

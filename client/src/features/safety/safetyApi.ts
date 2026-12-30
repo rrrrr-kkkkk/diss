@@ -9,7 +9,7 @@ const assistant = z.enum(assistantNames)
 const action = z.enum(actionNames)
 const ruleDecision = z.enum(['allow', 'approval', 'deny'])
 const rule = z.object({
-  assistant, actions: z.record(action, ruleDecision), folders: z.array(z.string()).nullable(),
+  assistant, actions: z.partialRecord(action, ruleDecision), folders: z.array(z.string()).nullable(),
   daily_budget_usd: z.number().nullable(),
 })
 const policy = z.object({
@@ -18,9 +18,9 @@ const policy = z.object({
 })
 export const approvalSchema = z.object({
   id: z.string(), assistant: z.string(), action: z.string(), status: z.string(), reason: z.string(),
-  preview: z.record(z.unknown()), created_at: z.string(), expires_at: z.string(), result: z.unknown(),
+  preview: z.record(z.string(), z.unknown()), created_at: z.string(), expires_at: z.string(), result: z.unknown(),
 })
-const decision = z.object({ approval: approvalSchema, result: z.record(z.unknown()).nullable() })
+const decision = z.object({ approval: approvalSchema, result: z.record(z.string(), z.unknown()).nullable() })
 const sampleResult = z.object({ decision: z.string(), reason: z.string() })
 const auditPage = z.object({
   items: z.array(z.object({
@@ -37,7 +37,7 @@ const privacy = z.object({
 const alerts = z.object({ items: z.array(z.object({ kind: z.string(), message: z.string() })) })
 const exportPayload = z.object({
   format: z.string(), schema: z.string(), created_at: z.string(), includes_private_mappings: z.boolean(),
-  tables: z.record(z.array(z.record(z.unknown()))),
+  tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
 })
 const erase = z.object({ verified: z.boolean(), tables_checked: z.number() })
 

@@ -10,7 +10,7 @@ export const settingsCatalog = {
   api_port: { label: 'API port', schema: integer(65535), error: 'Enter a port between 1 and 65535.' },
   trash_retention_days: { label: 'Trash retention (days)', schema: integer(3650), error: 'Enter a whole number between 1 and 3,650.' },
   data_folder: { label: 'Data folder', schema: z.string().max(512).refine((value) => !!value.trim()), error: 'Enter a data folder.' },
-} satisfies Record<string, { label: string; schema: z.ZodType<SettingValue, z.ZodTypeDef, unknown>; error?: string; options?: string[] }>
+} satisfies Record<string, { label: string; schema: z.ZodType<SettingValue>; error?: string; options?: string[] }>
 
 export function settingDefinition(key: string) {
   if (!Object.hasOwn(settingsCatalog, key)) return undefined

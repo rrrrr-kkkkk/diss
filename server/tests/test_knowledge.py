@@ -113,6 +113,11 @@ def test_documents_index_retrieval_repair_and_scope(tmp_path):
         assert not ask("Who won the football championship?").json()["sources"]
         assert len(prompts) == 2
 
+        page = client.get(f"/api/v1/knowledge/files/{folder}", params={"q": "first", "limit": 1}, headers=headers)
+        assert page.status_code == 200
+        assert page.json()["total"] == 1 and page.json()["items"][0]["path"] == "first.md"
+        assert client.get(f"/api/v1/knowledge/files/{folder}", params={"q": "%"}, headers=headers).json()["items"] == []
         assert client.post(f"/api/v1/files/folders/{folder}/revoke", headers=headers).status_code == 200
+        assert client.get(f"/api/v1/knowledge/files/{folder}", headers=headers).status_code == 403
         assert ask("What is the rollout deadline?").status_code == 403
         assert client.get("/api/v1/knowledge", headers=headers).json()["files"] == []

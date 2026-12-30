@@ -460,6 +460,7 @@ class WorkService:
                                 updated_at=stamp(), error="Interrupted by a backend restart." if keep else None)
                 self.log(job, "interrupted")
                 self.changed(connection)
+            return len(rows)
 
     def advance(self, initial, **values):
         with self.write() as connection:

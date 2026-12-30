@@ -1,0 +1,3 @@
+.pages, .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pages { justify-content: space-between; color: var(--text-2); padding-block: 6px; }
+.buttons [aria-disabled="true"] { opacity: .65; cursor: default; }

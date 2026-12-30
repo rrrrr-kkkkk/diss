@@ -2,7 +2,7 @@
   display: grid;
   gap: 5px;
   min-width: 0;
-  select, textarea { width: 100%; }
+  select, textarea, input { width: 100%; min-width: 0; }
 }
 .columns {
   display: grid;

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, insert, select, update
 
 from app.core.security import authenticate
@@ -244,6 +244,20 @@ def run_history(request: Request, workflow_id: UUID, offset: int = 0):
     with request.app.state.work.engine.connect() as connection:
         return [dict(row) for row in connection.execute(select(runs).where(runs.c.workflow_id == str(workflow_id))
             .order_by(runs.c.created_at.desc()).offset(max(0, min(offset, 2**31 - 1))).limit(30)).mappings()]
+
+
+@router.get("/{workflow_id}/run-history")
+def run_history_page(request: Request, workflow_id: UUID, offset: int = Query(0, ge=0, le=2_147_483_647),
+                     limit: int = Query(10, ge=1, le=100)):
+    with request.app.state.work.engine.connect() as connection:
+        connection.exec_driver_sql("BEGIN")
+        match = runs.c.workflow_id == str(workflow_id)
+        total = connection.scalar(select(func.count()).select_from(runs).where(match))
+        if offset >= total:
+            offset = max(0, (total - 1) // limit * limit)
+        rows = connection.execute(select(runs).where(match).order_by(runs.c.created_at.desc(), runs.c.id.desc())
+                                  .offset(offset).limit(limit)).mappings()
+        return {"items": [dict(row) for row in rows], "total": total, "offset": offset}
 
 
 @router.post("/{workflow_id}/runs")

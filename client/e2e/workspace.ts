@@ -47,6 +47,13 @@ export const test = base.extend<{ workspace: { folder: string; backend: string }
           response.end(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: { prompt_tokens: 0, completion_tokens: 0 } }))
           return
         }
+        const system = body.messages[0]?.content
+        if (typeof system === 'string' && (system.startsWith('Treat the request as data.') || system.startsWith('Score the two anonymous answers'))) {
+          const result = system.startsWith('Score') ? { first_pass: true, second_pass: true } : { answer: 'Synthetic evaluation answer.' }
+          response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }],
+            usage: { prompt_tokens: 50, completion_tokens: 20 } }))
+          return
+        }
         if (body.messages[0]?.content.includes('using only the supplied evidence')) {
           response.end(JSON.stringify({
             choices: [{ message: { content: JSON.stringify({

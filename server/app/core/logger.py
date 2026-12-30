@@ -1,13 +1,16 @@
 import json
 import logging
+from collections import deque
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
 
 class Observability:
     def __init__(self, path, level):
+        self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         self.logger = logging.Logger("lumi", level.upper())
         self.logger.addHandler(RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8"))
@@ -41,13 +44,31 @@ class Observability:
             "state": state, "attempts": attempts,
         }))
 
+    def matching(self, key):
+        return self.recent(lambda row: row.get("run_id") == key or row.get("job_id") == key, 60)
+
+    def recent(self, predicate, limit):
+        rows = deque(maxlen=limit)
+        for index in (3, 2, 1, 0):
+            path = self.path.with_name(f"{self.path.name}.{index}") if index else self.path
+            try:
+                with path.open(encoding="utf-8", errors="replace") as stream:
+                    for line in stream:
+                        try:
+                            row = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(row, dict) and predicate(row):
+                            rows.append(row)
+            except (FileNotFoundError, PermissionError):
+                continue
+        return list(rows)
+
     def close(self):
         for handler in self.logger.handlers:
             handler.close()
 
     def erase_logs(self):
-        from pathlib import Path
-
         for handler in self.logger.handlers:
             if not isinstance(handler, RotatingFileHandler):
                 continue

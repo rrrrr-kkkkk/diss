@@ -12,6 +12,8 @@ test('indexes a folder and compares cited passages on desktop and mobile', async
   await mkdir(folder)
   await writeFile(join(folder, 'draft.md'), 'Launch deadline: 18 May.')
   await writeFile(join(folder, 'release.md'), 'Launch deadline: 19 May.')
+  await Promise.all(Array.from({ length: 12 }, (_, index) =>
+    writeFile(join(folder, `fixture-${String(index + 1).padStart(2, '0')}.md`), 'Unrelated office supplies.')))
   const session = await request.post(workspace.backend + '/api/session', {
     headers: { Authorization: 'Bearer isolated-lumi-browser-test-token' },
   })
@@ -44,6 +46,17 @@ test('indexes a folder and compares cited passages on desktop and mobile', async
   await page.getByRole('combobox', { name: 'Allowed folder' }).selectOption(folderId)
   await page.getByRole('button', { name: 'Index folder', exact: true }).click()
   await expect(page.getByText('draft.md', { exact: true })).toBeVisible({ timeout: 10_000 })
+  const pager = page.getByRole('navigation', { name: 'Indexed file pages' })
+  await page.getByRole('combobox', { name: 'Files per page' }).selectOption('10')
+  await expect(pager.getByRole('status')).toHaveText('Page 1 of 2 · 1–10 of 14')
+  const next = pager.getByRole('button', { name: 'Next' })
+  await next.focus()
+  await page.keyboard.press('Enter')
+  await expect(pager.getByRole('status')).toHaveText('Page 2 of 2 · 11–14 of 14')
+  await expect(page.getByText('draft.md', { exact: true })).toHaveCount(0)
+  await page.getByRole('searchbox', { name: 'Search indexed files' }).fill('draft')
+  await expect(pager.getByRole('status')).toHaveText('Page 1 of 1 · 1–1 of 1')
+  await expect(page.getByText('draft.md', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Ask documents', exact: true }).click()
   await page.getByRole('combobox', { name: 'Assistant', exact: true }).selectOption('research')
   await page.getByRole('textbox', { name: 'Question', exact: true }).fill('What is the rollout deadline?')

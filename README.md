@@ -4,6 +4,14 @@ I built Lumi as a local desktop workspace for tasks, notes, calendars, documents
 
 ## Start on Windows
 
+From the project root, use one command to install missing dependencies, build the interface and start the local server:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
+```
+
+Open [Lumi on port 8000](http://127.0.0.1:8000) and enter the value of `LOCAL_API_TOKEN` from the root `.env`. The setup below explains the prerequisites and the separate development servers.
+
 Use **Python 3.12 or 3.13** and **Node.js 22.12+ in the 22 series, or Node.js 24**. Open the project folder in VS Code. The project root is the folder containing this README, `server`, `client` and `scripts`.
 
 ### 1. Install or update once
@@ -23,7 +31,7 @@ For a database-only update or to confirm its version:
 .\.venv\Scripts\python.exe -m alembic -c server/alembic.ini current
 ```
 
-Expected migration head is **`0010_workflows (head)`**.
+Expected migration head is **`0011_monitoring (head)`**.
 
 ### 2. Start the backend and frontend
 
@@ -81,6 +89,7 @@ These are manual checks for the target laptop. The expected results below are a 
 | **M7 — Runs and memory** | Save multi-step work so it can be resumed, replayed and compared. | Run **Assistants → Meeting notes**. In **Runs**, review the result, add a commitment to Tasks, and compare a replay. In **Memory**, save a test fact and open **Why?**. |
 | **M8 — Safety and data controls** | Let the user review actions, narrow access, inspect the audit record, and manage workspace data. | Open **Approvals**, **Rules**, **Audit**, and **Privacy & data**. Use the dry-run check below first. |
 | **M9 — Ask and workflow builder** | Route requests and build versioned routines with simulation and review. | Open **Ask** or **Workflows**. See the [M9 walkthrough](docs/M9.md). |
+| **M10 — Monitoring and release** | Inspect runs, forecast spending, compare prompts and ship one local build. | Open **Monitoring**. See the [M10 guide](docs/M10.md). |
 
 ### M6 example
 

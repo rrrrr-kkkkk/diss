@@ -59,6 +59,19 @@ test('reviews Ask routing and simulates and approves a workflow', async ({ page,
   await expect(page.getByText(/run · v1 · applied/)).toBeVisible()
   const tasks = await request.get(workspace.backend + '/api/v1/records?kind=task', { headers })
   expect((await tasks.json()).items.map((item: { title: string }) => item.title)).toContain('Review the weekly report')
+  const workflowList = await request.get(workspace.backend + '/api/v1/workflows', { headers })
+  const workflow = (await workflowList.json()).find(({ definition }: { definition: { name: string } }) => definition.name === 'Weekly review')
+  for (let i = 0; i < 9; i++) {
+    const extra = await request.post(`${workspace.backend}/api/v1/workflows/${workflow.id}/runs`, {
+      headers, data: { id: randomUUID(), version: 1, mode: 'simulate' },
+    })
+    expect(extra.ok()).toBe(true)
+  }
+  const pages = page.getByRole('navigation', { name: 'Workflow run pages' })
+  await page.getByRole('button', { name: 'Refresh runs', exact: true }).click()
+  await expect(pages.getByRole('status')).toHaveText('Page 1 of 2 · 1–10 of 11')
+  await pages.getByRole('button', { name: 'Last' }).click()
+  await expect(pages.getByRole('status')).toHaveText('Page 2 of 2 · 11–11 of 11')
 
   await page.getByRole('button', { name: 'Weekly recap template' }).click()
   await expect(page.getByRole('combobox', { name: /Repeat/ })).toHaveValue('weekly')

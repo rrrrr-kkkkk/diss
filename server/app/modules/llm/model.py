@@ -32,7 +32,7 @@ attempts = Table(
     Column("input_tokens", Integer),
     Column("output_tokens", Integer),
     Column("cost", String(40)),
-    Column("created_at", String(40), nullable=False),
+    Column("created_at", String(40), nullable=False, index=True),
 )
 replies = Table(
     "llm_replies", metadata,

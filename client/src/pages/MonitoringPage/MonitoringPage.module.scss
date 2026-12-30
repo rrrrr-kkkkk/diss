@@ -1,0 +1,28 @@
+.page { display: grid; gap: 18px; padding: clamp(12px, 3vw, 28px); min-width: 0; }
+.page h1, .page h2, .page p { margin: 0; }
+.grid, .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 0; }
+.stats > div, .card { padding: 16px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--bg-surface); min-width: 0; }
+.stats dd { margin: 4px 0 0; font-size: 1.28em; font-weight: 700; }
+.card { display: grid; align-content: start; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.page label:has(> :is(select, input:not([type='checkbox']))) { display: grid; gap: 5px; min-width: 0; }
+.page :is(button, select, input:not([type='range'], [type='checkbox'])) { font: inherit; padding: 6px 10px; min-height: 36px; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 7px; color: var(--text); background: var(--bg-surface); }
+.page button:not(:disabled) { cursor: pointer; }
+.page button:disabled { opacity: .65; }
+.primary { font-weight: 700; }
+.page :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.chart { list-style: none; display: flex; align-items: end; height: 115px; gap: 3px; padding: 0; margin: 0; }
+.chart li { width: 100%; min-width: 0; background: var(--teal-700, #13675a); border-radius: 3px 3px 0 0; }
+.forecastScale { position: relative; height: 16px; margin-inline: 2px; background: var(--bg-sunken); border-radius: 4px; }
+.forecastBand { position: absolute; inset-block: 0; min-width: 2px; border-radius: 4px; background: var(--teal-700, #13675a); opacity: .55; }
+.forecastMedian, .forecastBudget { position: absolute; inset-block: -2px; border-inline-start: 2px solid currentColor; }
+.forecastBudget { border-inline-start-style: dashed; }
+.table { overflow-x: auto; }
+.table table { border-collapse: collapse; width: 100%; text-align: left; }
+.table :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.score { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(70px, 1fr) auto; gap: 8px; align-items: center; }
+.score meter { width: 100%; }
+.page pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.foot { color: var(--text-2); font-size: .92em; }
+.page details summary { cursor: pointer; }

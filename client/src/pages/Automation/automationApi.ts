@@ -28,6 +28,7 @@ const run = z.object({
     deliveries: z.array(z.object({ id: z.string(), kind: z.string(), recipient: z.string(), status: z.string() })).default([]),
     steps: z.array(z.object({ step_id: z.string(), workflow_id: z.string(), kind: z.string(), status: z.string(), detail: z.string() })) }),
 })
+const runPage = z.object({ items: z.array(run), total: z.number(), offset: z.number() })
 const routing = z.object({ matches: z.array(z.object({ assistant, reason: z.string(), profile_id: z.string().optional(), name: z.string().optional() })) })
 const profile = z.object({ id: z.string(), name: z.string(), instructions: z.string(), keyword: z.string(), enabled: z.boolean().default(true) })
 type Target = { connection: Connection; id: string }
@@ -92,8 +93,9 @@ export const automation = api.injectEndpoints({
     workflowVersions: build.query<Version[], Target>({
       query: ({ connection, id }) => ({ connection, path: `/api/v1/workflows/${id}/versions`, schema: z.array(version) }),
     }),
-    workflowRuns: build.query<z.infer<typeof run>[], Target>({
-      query: ({ connection, id }) => ({ connection, path: `/api/v1/workflows/${id}/runs`, schema: z.array(run) }),
+    workflowRuns: build.query<z.infer<typeof runPage>, Target & { offset: number }>({
+      serializeQueryArgs: ({ queryArgs: { connection, id, offset } }) => ({ origin: connection.origin, id, offset }),
+      query: ({ connection, id, offset }) => ({ connection, path: `/api/v1/workflows/${id}/run-history?offset=${offset}`, schema: runPage }),
     }),
     validateWorkflow: build.mutation<{ valid: boolean }, Target & { body: Definition }>({
       query: ({ connection, id, body }) => ({ connection, path: `/api/v1/workflows/${id}/validate`, method: 'POST', body, schema: z.object({ valid: z.boolean() }) }),

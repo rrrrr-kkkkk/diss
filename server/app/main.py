@@ -1,12 +1,15 @@
 import asyncio
 from contextlib import asynccontextmanager
 from secrets import token_bytes
+from threading import Lock
+from time import perf_counter
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 
@@ -40,6 +43,8 @@ from app.modules.automation.workflows import router as workflows_router, review_
 from app.modules.work.controller import router as work_router
 from app.modules.work.runner import WorkRunner
 from app.modules.work.service import WorkService
+from app.modules.work.service import stamp
+from app.modules.monitoring.controller import router as monitoring_router
 
 
 def create_app(env=None, settings_path=None, cli=None, model_transport=None):
@@ -77,7 +82,11 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
                 app.state.maintenance = False
                 app.state.active_requests = 0
                 app.state.llm_key_configured = any(provider["configured"] for provider in app.state.gateway.providers.catalog())
-                await asyncio.to_thread(app.state.work.recover_interrupted)
+                app.state.started_at = stamp()
+                app.state.quality_lock = Lock()
+                recovery_started = perf_counter()
+                app.state.recovered_jobs = await asyncio.to_thread(app.state.work.recover_interrupted)
+                app.state.recovery_ms = round((perf_counter() - recovery_started) * 1000, 1)
                 while await asyncio.to_thread(process_mail, app.state, review_message, recover=True):
                     pass
                 def start_worker():
@@ -146,6 +155,7 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
     app.include_router(workflows_router)
     app.include_router(work_router)
     app.include_router(llm_router)
+    app.include_router(monitoring_router)
     app.include_router(connection_router)
     app.include_router(settings_router)
 
@@ -157,6 +167,17 @@ def create_app(env=None, settings_path=None, cli=None, model_transport=None):
                                    swagger_js_url="/docs-assets/swagger-ui-bundle.js",
                                    swagger_css_url="/docs-assets/swagger-ui.css",
                                    swagger_favicon_url="/docs-assets/favicon-32x32.png", swagger_ui_parameters={"validatorUrl": None})
+
+    client_build = ROOT / "client/dist"
+    if (client_build / "index.html").is_file():
+        app.mount("/assets", StaticFiles(directory=client_build / "assets", check_dir=False), name="client-assets")
+
+        @app.exception_handler(404)
+        async def frontend(request: Request, error):
+            first = request.url.path.lstrip("/").split("/", 1)[0]
+            if request.method == "GET" and request.scope.get("route") is None and first not in {"api", "openapi.json", "docs-assets", "assets"} and "." not in first:
+                return FileResponse(client_build / "index.html", headers={"Cache-Control": "no-cache"})
+            return await http_exception_handler(request, error)
 
     return app
 

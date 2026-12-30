@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import stat
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import DatabaseError
 
@@ -174,6 +174,28 @@ class KnowledgeService:
                 .order_by(documents.c.path)).mappings()
             history = connection.execute(select(evaluations).order_by(evaluations.c.id.desc()).limit(20)).mappings()
             return {"files": [dict(row) for row in files], "evaluations": [dict(row) for row in history]}
+
+    @staticmethod
+    def page(connection, query, order, offset, limit):
+        total = connection.scalar(select(func.count()).select_from(query.subquery()))
+        if offset >= total:
+            offset = max(0, (total - 1) // limit * limit)
+        rows = connection.execute(query.order_by(order).offset(offset).limit(limit)).mappings()
+        return {"items": [dict(row) for row in rows], "total": total, "offset": offset}
+
+    def file_page(self, folder_id, query, offset, limit):
+        with self.work.engine.connect() as connection:
+            connection.exec_driver_sql("BEGIN")
+            self.grant(connection, folder_id)
+            files = select(documents.c.folder_id, documents.c.path, documents.c.issue).where(documents.c.folder_id == folder_id)
+            if query:
+                files = files.where(documents.c.path.contains(query, autoescape=True))
+            return self.page(connection, files, documents.c.path, offset, limit)
+
+    def evaluation_page(self, offset, limit):
+        with self.work.engine.connect() as connection:
+            connection.exec_driver_sql("BEGIN")
+            return self.page(connection, select(evaluations), evaluations.c.id.desc(), offset, limit)
 
     def ask(self, folder_id, question, mode):
         candidates = []

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Connection } from '../../app/connection'
+import { Pagination } from '../../components/molecules/Pagination/Pagination'
 import { serviceApi } from '../../features/m3/serviceApi'
 import styles from '../../features/safety/Safety.module.scss'
 import { automation, errorMessage, kinds, workflowTemplate, type Definition, type Step, type Version } from './automationApi'
@@ -74,7 +75,8 @@ function Builder({ connection, initial, workflows, refresh }: { connection: Conn
   const [execute, executing] = automation.useExecuteWorkflowMutation()
   const [review, reviewing] = automation.useReviewWorkflowMutation()
   const versions = automation.useWorkflowVersionsQuery({ connection, id }, { skip: !saved.version })
-  const history = automation.useWorkflowRunsQuery({ connection, id }, { skip: !saved.version, pollingInterval: 5000 })
+  const [historyOffset, setHistoryOffset] = useState(0)
+  const history = automation.useWorkflowRunsQuery({ connection, id, offset: historyOffset }, { skip: !saved.version, pollingInterval: 5000 })
   const draft = timeline.entries[timeline.index]
   const folders = serviceApi.useFoldersQuery(connection, { skip: draft.event !== 'file_changed' })
   const activeIndex = draft.steps.findIndex((step) => step.id === selected)
@@ -138,7 +140,8 @@ function Builder({ connection, initial, workflows, refresh }: { connection: Conn
     try {
       const outcome = await execute({ connection, id, body: { id: crypto.randomUUID(), version: saved.version, mode } }).unwrap()
       setNotice(outcome.mode === 'simulate' ? 'Simulation recorded.' : 'Run recorded.')
-      await history.refetch()
+      if (historyOffset) setHistoryOffset(0)
+      else await history.refetch()
     } catch (problem) { setError(errorMessage(problem)) }
   }
 
@@ -283,9 +286,10 @@ function Builder({ connection, initial, workflows, refresh }: { connection: Conn
       </section>
       <section className={styles.card}>
         <h2>Run history</h2>
+        <button type="button" disabled={history.isFetching} onClick={() => void history.refetch()}>Refresh runs</button>
         {history.error && <p role="alert">{errorMessage(history.error)}</p>}
-        {!history.data?.length && <p>No workflow runs yet.</p>}
-        {history.data?.map((item) => <details key={item.id}>
+        {!history.currentData?.items.length && <p>{history.isFetching ? 'Loading runs…' : 'No workflow runs yet.'}</p>}
+        {history.currentData?.items.map((item) => <details key={item.id}>
           <summary>{item.mode} · v{item.version} · {item.result.status} · {new Date(item.created_at).toLocaleString()}</summary>
           <ol>{item.result.steps.map((step, index) => <li key={index}>{labels[step.kind as Step['kind']]} · {step.status} · {step.detail}</li>)}</ol>
           {item.result.error && <p>{item.result.error}</p>}
@@ -306,6 +310,8 @@ function Builder({ connection, initial, workflows, refresh }: { connection: Conn
             <button disabled={busy} onClick={() => void reviewRun(item.id, 'deny')}>Decline run</button>
           </div>}
         </details>)}
+        {history.data && <Pagination label="Workflow run pages" {...history.data} limit={10}
+          busy={!history.currentData || history.isFetching} onPage={setHistoryOffset} />}
       </section>
     </div>}
   </>

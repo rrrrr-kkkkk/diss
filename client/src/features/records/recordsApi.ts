@@ -11,7 +11,7 @@ export const fieldsSchema = z.object({
   priority: z.enum(['low', 'medium', 'high']),
   due: z.string().date().nullable(),
   pinned: z.boolean(),
-  details: z.record(z.unknown()),
+  details: z.record(z.string(), z.unknown()),
 })
 export const recordSchema = fieldsSchema.extend({
   id: z.string().uuid(),

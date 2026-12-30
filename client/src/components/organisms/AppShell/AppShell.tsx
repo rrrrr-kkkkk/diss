@@ -22,7 +22,7 @@ const groups = [
   [['Jobs', 'clock', '/jobs'], ['Reminders', 'bell-ring', '/reminders'], ['Runs', 'route', '/runs'], ['Workflows', 'workflow', '/workflows'], ['Assistants', 'bot', '/assistants']],
   [['Approvals', 'shield-check', '/approvals'], ['Rules', 'sliders-horizontal', '/rules'], ['Audit', 'scroll-text', '/audit'],
     ['Privacy & data', 'lock', '/privacy'], ['Memory', 'brain', '/memory']],
-  [['Usage & cost', 'coins', '/usage'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
+  [['Usage & cost', 'coins', '/usage'], ['Monitoring', 'activity', '/monitoring'], ['Models', 'cpu', '/models'], ['Settings', 'settings', '/settings']],
 ]
 
 const settingKeywords: Record<string, string> = {
